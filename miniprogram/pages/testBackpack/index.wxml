@@ -1,0 +1,69 @@
+<!--pages/testBackpack/index.wxml-->
+<view class="container">
+  <view class="header">
+    <text class="title">我的背包测试</text>
+    <text class="subtitle">测试获取用户背包物品接口</text>
+  </view>
+
+  <view class="info-bar">
+    <text class="info-text">环境ID: {{envId}}</text>
+    <text class="info-text">用户: {{currentUser}}</text>
+  </view>
+
+  <view class="button-section">
+    <button 
+      class="action-btn primary-btn" 
+      bindtap="getUserBackpack"
+      disabled="{{loading}}"
+    >
+      {{loading ? '获取中...' : '获取背包物品'}}
+    </button>
+  </view>
+
+  <view class="backpack-list" wx:if="{{backpackList.length > 0}}">
+    <text class="section-title">背包物品列表 ({{backpackList.length}}个物品)</text>
+    
+    <view class="backpack-item" 
+          wx:for="{{backpackList}}" 
+          wx:key="_id">
+      <view class="backpack-header">
+        <text class="backpack-id">背包ID: {{item._id}}</text>
+        <view class="backpack-actions">
+          <button 
+            class="copy-btn" 
+            bindtap="copyBackpackInfo" 
+            data-index="{{index}}"
+          >
+            复制
+          </button>
+        </view>
+      </view>
+      
+      <view class="item-info">
+        <text class="item-name">物品名称: {{item.itemName}}</text>
+        <text class="item-id">物品ID: {{item.goodsId}}</text>
+        <text class="item-type">物品类型: {{item.goodsType === 0 ? '普通物品' : item.goodsType === 1 ? '饮品券' : item.goodsType === 2 ? '门票' : '未知'}}</text>
+        <text class="item-quantity">数量: x{{item.quantity}}</text>
+      </view>
+      
+      <view class="source-info" wx:if="{{item.source}}">
+        <text class="source-text">来源: {{item.source}}</text>
+        <text class="source-id" wx:if="{{item.sourceId}}">来源ID: {{item.sourceId}}</text>
+      </view>
+      
+      <view class="time-info">
+        <text class="stored-time">存入时间: {{item.storedAt}}</text>
+        <text class="used-time" wx:if="{{item.usedAt}}">使用时间: {{item.usedAt}}</text>
+      </view>
+    </view>
+  </view>
+
+  <view class="empty-state" wx:else>
+    <text class="empty-text">暂无背包数据</text>
+    <text class="empty-hint">请先领取活动奖励或购买商品，然后点击获取背包物品</text>
+  </view>
+
+  <view class="footer">
+    <button class="back-btn" bindtap="goBack">返回</button>
+  </view>
+</view>

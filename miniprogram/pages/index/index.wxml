@@ -1,0 +1,64 @@
+<!--index.wxml-->
+<view class="container">
+  <view class="header">
+    <text class="title">游戏管理系统</text>
+    <text class="subtitle">WeChat Cloud Development</text>
+  </view>
+
+  <view class="menu-section">
+    <view class="menu-title">功能测试</view>
+    
+    <view class="menu-grid">
+      <view class="menu-item" bindtap="navigateToTestUserInfo">
+        <view class="menu-icon">👤</view>
+        <text class="menu-text">用户信息测试</text>
+        <text class="menu-desc">测试用户信息获取和创建</text>
+      </view>
+      
+      <view class="menu-item" bindtap="navigateToTestActivityList">
+        <view class="menu-icon">🎯</view>
+        <text class="menu-text">活动列表测试</text>
+        <text class="menu-desc">测试活动列表和物品信息</text>
+      </view>
+      
+      <view class="menu-item" bindtap="navigateToTestPointsShop">
+        <view class="menu-icon">🛒</view>
+        <text class="menu-text">积分商城测试</text>
+        <text class="menu-desc">测试积分商城商品列表</text>
+      </view>
+      
+      <view class="menu-item" bindtap="navigateToTestBackpack">
+        <view class="menu-icon">🎒</view>
+        <text class="menu-text">我的背包测试</text>
+        <text class="menu-desc">测试用户背包物品列表</text>
+      </view>
+      
+      <view class="menu-item" bindtap="navigateToTestData">
+        <view class="menu-icon">📊</view>
+        <text class="menu-text">测试数据管理</text>
+        <text class="menu-desc">插入和查看测试数据</text>
+      </view>
+      
+      <view class="menu-item" bindtap="navigateToUserProfile">
+        <view class="menu-icon">🎮</view>
+        <text class="menu-text">用户资料</text>
+        <text class="menu-desc">创建和编辑用户资料</text>
+      </view>
+      
+      <view class="menu-item" bindtap="navigateToExample">
+        <view class="menu-icon">📝</view>
+        <text class="menu-text">示例页面</text>
+        <text class="menu-desc">查看示例代码</text>
+      </view>
+    </view>
+  </view>
+
+  <view class="info-section">
+    <view class="info-title">当前状态</view>
+    <view class="info-content">
+      <text class="info-item">• 云环境ID: {{envId}}</text>
+      <text class="info-item">• 当前用户: {{currentUser || '未登录'}}</text>
+      <text class="info-item">• 数据库: games集合</text>
+    </view>
+  </view>
+</view>

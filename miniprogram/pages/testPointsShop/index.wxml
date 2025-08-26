@@ -1,0 +1,65 @@
+<!--pages/testPointsShop/index.wxml-->
+<view class="container">
+  <view class="header">
+    <text class="title">积分商城测试</text>
+    <text class="subtitle">测试获取积分商城列表接口</text>
+  </view>
+
+  <view class="info-bar">
+    <text class="info-text">环境ID: {{envId}}</text>
+    <text class="info-text">用户: {{currentUser}}</text>
+  </view>
+
+  <view class="button-section">
+    <button 
+      class="action-btn primary-btn" 
+      bindtap="getPointsShopList"
+      disabled="{{loading}}"
+    >
+      {{loading ? '获取中...' : '获取积分商城列表'}}
+    </button>
+  </view>
+
+  <view class="shop-list" wx:if="{{shopList.length > 0}}">
+    <text class="section-title">积分商城列表 ({{shopList.length}}个商品)</text>
+    
+    <view class="shop-item" 
+          wx:for="{{shopList}}" 
+          wx:key="_id">
+      <view class="shop-header">
+        <text class="shop-id">商品ID: {{item._id}}</text>
+        <view class="shop-actions">
+          <button 
+            class="copy-btn" 
+            bindtap="copyShopInfo" 
+            data-index="{{index}}"
+          >
+            复制
+          </button>
+        </view>
+      </view>
+      
+      <view class="item-info">
+        <text class="item-name">商品名称: {{item.itemName}}</text>
+        <text class="item-id">物品ID: {{item.goodsId}}</text>
+        <text class="item-type">物品类型: {{item.goodsType === 0 ? '普通物品' : item.goodsType === 1 ? '饮品券' : item.goodsType === 2 ? '门票' : '未知'}}</text>
+      </view>
+      
+      <view class="price-info">
+        <text class="old-price">原价: ¥{{item.oldPrice}}</text>
+        <text class="current-price">现价: ¥{{item.price}}</text>
+      </view>
+      
+      <text class="item-time">创建时间: {{item.createdAt}}</text>
+    </view>
+  </view>
+
+  <view class="empty-state" wx:else>
+    <text class="empty-text">暂无商城数据</text>
+    <text class="empty-hint">请先插入测试数据，然后点击获取积分商城列表</text>
+  </view>
+
+  <view class="footer">
+    <button class="back-btn" bindtap="goBack">返回</button>
+  </view>
+</view>

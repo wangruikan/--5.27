@@ -1,0 +1,103 @@
+<!--pages/userProfile/index.wxml-->
+<view class="container">
+  <!-- 加载状态 -->
+  <view wx:if="{{loading}}" class="loading">
+    <text>加载中...</text>
+  </view>
+
+  <!-- 用户信息填写表单 -->
+  <view wx:if="{{isNewUser && !loading}}" class="profile-form">
+    <view class="header">
+      <text class="title">个人信息</text>
+      <text class="subtitle">请完善您的个人信息</text>
+    </view>
+
+    <!-- 头像上传 -->
+    <view class="avatar-section">
+      <view class="avatar-container" bindtap="chooseAvatar">
+        <image 
+          wx:if="{{avatarUrl}}" 
+          class="avatar" 
+          src="{{avatarUrl}}" 
+          mode="aspectFill"
+        />
+        <view wx:else class="avatar-placeholder">
+          <text class="camera-icon">📷</text>
+        </view>
+      </view>
+      <text class="avatar-tip">点击上传头像</text>
+    </view>
+
+    <!-- 昵称输入 -->
+    <view class="input-section">
+      <text class="label">昵称</text>
+      <input 
+        class="input" 
+        placeholder="请输入昵称" 
+        value="{{username}}"
+        maxlength="12"
+        bindinput="onUsernameInput"
+      />
+      <text class="char-count">{{username.length}}/12</text>
+    </view>
+
+    <!-- 性别选择 -->
+    <view class="input-section">
+      <text class="label">性别</text>
+      <view class="gender-options">
+        <view 
+          wx:for="{{genderOptions}}" 
+          wx:key="value"
+          class="gender-option {{gender === item.value ? 'active' : ''}}"
+          bindtap="onGenderChange"
+          data-value="{{item.value}}"
+        >
+          <text class="gender-symbol">
+            {{item.value === 1 ? '♂' : item.value === 2 ? '♀' : '?'}}
+          </text>
+          <text class="gender-label">{{item.label}}</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 阵营选择 -->
+    <view class="input-section">
+      <text class="label">阵营</text>
+      <view class="faction-options">
+        <view 
+          wx:for="{{factionOptions}}" 
+          wx:key="value"
+          class="faction-option {{faction === item.value ? 'active' : ''}}"
+          bindtap="onFactionChange"
+          data-value="{{item.value}}"
+        >
+          <text class="faction-symbol">{{item.label}}</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 角色预览 -->
+    <view wx:if="{{gender > 0 && faction}}" class="character-preview">
+      <text class="label">角色预览</text>
+      <view class="character-card">
+        <image class="character-avatar" src="{{previewCharacter.imageUrl}}" mode="aspectFill" />
+        <view class="character-info">
+          <text class="character-name">{{previewCharacter.name}}</text>
+          <text class="character-desc">{{previewCharacter.description}}</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 确认按钮 -->
+    <view class="button-section">
+      <button 
+        class="confirm-btn" 
+        bindtap="createUser"
+        disabled="{{loading}}"
+      >
+        {{loading ? '创建中...' : '确认'}}
+      </button>
+    </view>
+  </view>
+</view>
+
