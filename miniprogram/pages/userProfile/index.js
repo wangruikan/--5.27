@@ -48,16 +48,20 @@ Page({
             loading: false
           })
         } else {
-          // 老用户，直接跳转到主页
+          // 老用户，显示现有信息并允许编辑
+          const user = result.result.data.user
           this.setData({
-            userInfo: result.result.data.user,
+            userInfo: user,
             characterInfo: result.result.data.character,
+            username: user.username || '',
+            avatarUrl: user.avatarUrl || '',
+            gender: user.gender || 0,
+            faction: user.faction || '',
+            isNewUser: false,
             loading: false
           })
-          // 跳转到主页
-          wx.switchTab({
-            url: '/pages/index/index'
-          })
+          // 更新角色预览
+          this.updateCharacterPreview()
         }
       } else {
         wx.showToast({
@@ -136,47 +140,47 @@ Page({
     const { gender, faction } = this.data
     if (gender > 0 && faction) {
       const characterConfigs = {
-        // 男性角色配置
+        // 男性角色配置 - 国王
         "1_黑桃": {
-          name: "黑桃骑士",
-          imageUrl: "https://mmbiz.qpic.cn/mmbiz/icTdbqWNOwNRna42FI242Lcia07jQodd2FJGIYQfG0LAJGFxM4FbnQP6yfMxBgJ0F3YRqJCJ1aPAK2dQagdusBZg/0",
-          description: "黑桃阵营的男性骑士，擅长近战攻击"
+          name: "黑桃国王",
+          imageUrl: "cloud://cloud1-7g99gvjq5b86fa16.636c-cloud1-7g99gvjq5b86fa16-1318574281/characters/spade_king.png",
+          description: "♠ 黑桃国王，扑克牌中的最高统治者，拥有至高无上的权力"
         },
         "1_红桃": {
-          name: "红桃战士",
-          imageUrl: "https://mmbiz.qpic.cn/mmbiz/icTdbqWNOwNRna42FI242Lcia07jQodd2FJGIYQfG0LAJGFxM4FbnQP6yfMxBgJ0F3YRqJCJ1aPAK2dQagdusBZg/0",
-          description: "红桃阵营的男性战士，拥有强大的防御力"
+          name: "红桃国王",
+          imageUrl: "cloud://cloud1-7g99gvjq5b86fa16.636c-cloud1-7g99gvjq5b86fa16-1318574281/characters/heart_king.png",
+          description: "♥ 红桃国王，爱心与正义的化身，守护着红桃王国的和平"
         },
         "1_梅花": {
-          name: "梅花射手",
-          imageUrl: "https://mmbiz.qpic.cn/mmbiz/icTdbqWNOwNRna42FI242Lcia07jQodd2FJGIYQfG0LAJGFxM4FbnQP6yfMxBgJ0F3YRqJCJ1aPAK2dQagdusBZg/0",
-          description: "梅花阵营的男性射手，远程攻击专家"
+          name: "梅花国王",
+          imageUrl: "cloud://cloud1-7g99gvjq5b86fa16.636c-cloud1-7g99gvjq5b86fa16-1318574281/characters/club_king.png",
+          description: "♣ 梅花国王，智慧与策略的象征，统领着梅花王国的军队"
         },
         "1_方片": {
-          name: "方片法师",
-          imageUrl: "https://mmbiz.qpic.cn/mmbiz/icTdbqWNOwNRna42FI242Lcia07jQodd2FJGIYQfG0LAJGFxM4FbnQP6yfMxBgJ0F3YRqJCJ1aPAK2dQagdusBZg/0",
-          description: "方片阵营的男性法师，掌握强大的魔法"
+          name: "方片国王",
+          imageUrl: "cloud://cloud1-7g99gvjq5b86fa16.636c-cloud1-7g99gvjq5b86fa16-1318574281/characters/diamond_king.png",
+          description: "♦ 方片国王，财富与繁荣的守护者，掌管着方片王国的宝藏"
         },
-        // 女性角色配置
+        // 女性角色配置 - 皇后
         "2_黑桃": {
-          name: "黑桃女巫",
-          imageUrl: "https://mmbiz.qpic.cn/mmbiz/icTdbqWNOwNRna42FI242Lcia07jQodd2FJGIYQfG0LAJGFxM4FbnQP6yfMxBgJ0F3YRqJCJ1aPAK2dQagdusBZg/0",
-          description: "黑桃阵营的女性巫师，精通黑魔法"
+          name: "黑桃皇后",
+          imageUrl: "cloud://cloud1-7g99gvjq5b86fa16.636c-cloud1-7g99gvjq5b86fa16-1318574281/characters/spade_queen.png",
+          description: "♠ 黑桃皇后，神秘而强大的女性统治者，掌握着黑魔法的秘密"
         },
         "2_红桃": {
-          name: "红桃公主",
-          imageUrl: "https://mmbiz.qpic.cn/mmbiz/icTdbqWNOwNRna42FI242Lcia07jQodd2FJGIYQfG0LAJGFxM4FbnQP6yfMxBgJ0F3YRqJCJ1aPAK2dQagdusBZg/0",
-          description: "红桃阵营的女性公主，拥有治愈能力"
+          name: "红桃皇后",
+          imageUrl: "cloud://cloud1-7g99gvjq5b86fa16.636c-cloud1-7g99gvjq5b86fa16-1318574281/characters/heart_queen.png",
+          description: "♥ 红桃皇后，美丽与善良的化身，用爱心治愈着王国的子民"
         },
         "2_梅花": {
-          name: "梅花刺客",
-          imageUrl: "https://mmbiz.qpic.cn/mmbiz/icTdbqWNOwNRna42FI242Lcia07jQodd2FJGIYQfG0LAJGFxM4FbnQP6yfMxBgJ0F3YRqJCJ1aPAK2dQagdusBZg/0",
-          description: "梅花阵营的女性刺客，擅长潜行暗杀"
+          name: "梅花皇后",
+          imageUrl: "cloud://cloud1-7g99gvjq5b86fa16.636c-cloud1-7g99gvjq5b86fa16-1318574281/characters/club_queen.png",
+          description: "♣ 梅花皇后，优雅而机智的女性领袖，用智慧守护着王国"
         },
         "2_方片": {
-          name: "方片祭司",
-          imageUrl: "https://mmbiz.qpic.cn/mmbiz/icTdbqWNOwNRna42FI242Lcia07jQodd2FJGIYQfG0LAJGFxM4FbnQP6yfMxBgJ0F3YRqJCJ1aPAK2dQagdusBZg/0",
-          description: "方片阵营的女性祭司，掌握神圣魔法"
+          name: "方片皇后",
+          imageUrl: "cloud://cloud1-7g99gvjq5b86fa16.636c-cloud1-7g99gvjq5b86fa16-1318574281/characters/diamond_queen.png",
+          description: "♦ 方片皇后，高贵而富有的女性统治者，掌管着王国的财富"
         }
       }
       
@@ -271,6 +275,66 @@ Page({
       console.error('创建用户失败:', error)
       wx.showToast({
         title: '创建用户失败',
+        icon: 'none'
+      })
+    } finally {
+      this.setData({ loading: false })
+    }
+  },
+
+  // 更新用户信息
+  async updateUser() {
+    if (!this.data.username.trim()) {
+      wx.showToast({
+        title: '请输入昵称',
+        icon: 'none'
+      })
+      return
+    }
+
+    this.setData({ loading: true })
+
+    try {
+      const result = await wx.cloud.callFunction({
+        name: 'quickstartFunctions',
+        data: {
+          type: 'updateUser',
+          username: this.data.username.trim(),
+          avatarUrl: this.data.avatarUrl,
+          gender: this.data.gender,
+          faction: this.data.faction
+        }
+      })
+
+      if (result.result.success) {
+        wx.showToast({
+          title: '更新成功',
+          icon: 'success'
+        })
+        
+        // 更新本地用户信息
+        this.setData({
+          userInfo: result.result.data.user,
+          characterInfo: result.result.data.character
+        })
+        
+        // 更新角色预览
+        this.updateCharacterPreview()
+        
+        // 延迟返回上一页
+        setTimeout(() => {
+          wx.navigateBack()
+        }, 1500)
+      } else {
+        wx.showToast({
+          title: result.result.errMsg || '更新用户失败',
+          icon: 'none'
+        })
+      }
+    } catch (error) {
+      console.error('更新用户失败:', error)
+      wx.showToast({
+        title: '更新用户失败',
         icon: 'none'
       })
     } finally {

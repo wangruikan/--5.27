@@ -1,13 +1,14 @@
 // pages/testActivityList/index.js
 Page({
   data: {
-    activityList: [],
-    loading: false,
-    claiming: false,
     envId: '',
     currentUser: '',
-    selectedActivities: [], // 选中的活动ID列表
-    availableCount: 0 // 可领取活动数量
+    activityList: [],
+    selectedActivities: [],
+    loading: false,
+    claiming: false,
+    deleting: false,
+    availableCount: 0
   },
 
   onLoad() {
@@ -87,6 +88,15 @@ Page({
     const { index } = e.currentTarget.dataset;
     const activity = this.data.activityList[index];
     
+    // 如果已领取，不允许选择
+    if (activity.hasClaimed) {
+      wx.showToast({
+        title: '已领取的活动不能重复选择',
+        icon: 'none'
+      });
+      return;
+    }
+    
     const selectedActivities = [...this.data.selectedActivities];
     
     const activityIndex = selectedActivities.indexOf(activity._id);
@@ -104,6 +114,7 @@ Page({
   // 全选可领取活动
   selectAllAvailable() {
     const availableActivities = this.data.activityList
+      .filter(activity => !activity.hasClaimed)
       .map(activity => activity._id);
     
     this.setData({ selectedActivities: availableActivities });
@@ -142,9 +153,33 @@ Page({
       if (result.result && result.result.success) {
         const { data } = result.result;
         
+        // 计算积分和猎杀数的变化
+        let pointsChange = 0;
+        let killsChange = 0;
+        
+        if (data.addedItems && data.addedItems.length > 0) {
+          const pointsItems = data.addedItems.filter(item => item.itemName === '积分');
+          const killsItems = data.addedItems.filter(item => item.itemName === '猎杀数');
+          
+          pointsChange = pointsItems.reduce((sum, item) => sum + item.quantity, 0);
+          killsChange = killsItems.reduce((sum, item) => sum + item.quantity, 0);
+        }
+        
+        let content = `成功领取: ${data.totalClaimed}个\n失败: ${data.totalFailed}个`;
+        
+        if (pointsChange > 0) {
+          content += `\n💰 积分增加: +${pointsChange}`;
+        }
+        
+        if (killsChange > 0) {
+          content += `\n🎯 猎杀数增加: +${killsChange}`;
+        }
+        
+        content += '\n\n是否查看详细结果？';
+        
         wx.showModal({
           title: '领取成功',
-          content: `${data.message}\n\n成功领取: ${data.totalClaimed}个\n失败: ${data.totalFailed}个\n\n是否查看详细结果？`,
+          content: content,
           confirmText: '查看详情',
           cancelText: '确定',
           success: (res) => {
@@ -160,6 +195,22 @@ Page({
                     detailContent += `  - ${item.itemName} x${item.quantity}\n`;
                   });
                 });
+                
+                // 显示积分和猎杀数的变化
+                if (data.addedItems && data.addedItems.length > 0) {
+                  const pointsItems = data.addedItems.filter(item => item.itemName === '积分');
+                  const killsItems = data.addedItems.filter(item => item.itemName === '猎杀数');
+                  
+                  if (pointsItems.length > 0) {
+                    const totalPoints = pointsItems.reduce((sum, item) => sum + item.quantity, 0);
+                    detailContent += `\n💰 积分增加: +${totalPoints}\n`;
+                  }
+                  
+                  if (killsItems.length > 0) {
+                    const totalKills = killsItems.reduce((sum, item) => sum + item.quantity, 0);
+                    detailContent += `🎯 猎杀数增加: +${totalKills}\n`;
+                  }
+                }
               }
               
               if (data.failedActivities.length > 0) {
@@ -205,5 +256,53 @@ Page({
   // 返回首页
   goBack() {
     wx.navigateBack();
+  },
+
+  // 删除已领取的活动
+  async deleteClaimedActivities() {
+    wx.showModal({
+      title: '确认删除',
+      content: '确定要删除所有已领取的活动吗？此操作不可恢复。',
+      confirmText: '确定删除',
+      cancelText: '取消',
+      success: async (res) => {
+        if (res.confirm) {
+          this.setData({ deleting: true });
+          
+          try {
+            const result = await wx.cloud.callFunction({
+              name: 'quickstartFunctions',
+              data: {
+                type: 'deleteClaimedActivities'
+              }
+            });
+            
+            if (result.result && result.result.success) {
+              const { data } = result.result;
+              wx.showToast({
+                title: data.message,
+                icon: 'success'
+              });
+              
+              // 重新获取活动列表
+              this.getActivityList();
+            } else {
+              wx.showToast({
+                title: result.result?.errMsg || '删除失败',
+                icon: 'none'
+              });
+            }
+          } catch (error) {
+            console.error('删除已领取活动失败:', error);
+            wx.showToast({
+              title: '删除失败',
+              icon: 'none'
+            });
+          } finally {
+            this.setData({ deleting: false });
+          }
+        }
+      }
+    });
   }
 }); 

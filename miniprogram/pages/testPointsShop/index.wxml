@@ -30,6 +30,14 @@
         <text class="shop-id">商品ID: {{item._id}}</text>
         <view class="shop-actions">
           <button 
+            class="purchase-btn" 
+            bindtap="purchaseItem" 
+            data-index="{{index}}"
+            disabled="{{purchasing}}"
+          >
+            {{purchasing ? '购买中...' : '购买'}}
+          </button>
+          <button 
             class="copy-btn" 
             bindtap="copyShopInfo" 
             data-index="{{index}}"

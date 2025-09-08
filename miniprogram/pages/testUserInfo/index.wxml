@@ -1,8 +1,8 @@
 <!--pages/testUserInfo/index.wxml-->
 <view class="container">
   <view class="header">
-    <text class="title">用户信息接口测试</text>
-    <text class="subtitle">测试获取用户信息和角色信息</text>
+    <text class="title">个人信息</text>
+    <text class="subtitle">查看用户信息和角色信息</text>
   </view>
 
   <!-- 当前OpenID -->
@@ -18,7 +18,7 @@
       bindtap="testGetUserInfo"
       disabled="{{loading}}"
     >
-      {{loading ? '测试中...' : '测试获取用户信息'}}
+      {{loading ? '加载中...' : '刷新用户信息'}}
     </button>
     <button class="clear-btn" bindtap="clearTestResults">清空测试结果</button>
   </view>

@@ -3,5 +3,12 @@
     "openapi": [
       "wxacode.get"
     ]
-  }
+  },
+  "triggers": [
+    {
+      "name": "checkExpiredCoupons",
+      "type": "timer",
+      "config": "0 0 12 * * * *"
+    }
+  ]
 }

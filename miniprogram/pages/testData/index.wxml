@@ -20,6 +20,23 @@
     >
       查看当前数据
     </button>
+
+    <button 
+      class="action-btn danger-btn" 
+      bindtap="clearGamesDatabase"
+    >
+      清空数据库
+    </button>
+
+    <button 
+      class="action-btn test-btn" 
+      bindtap="testExpiredCoupons"
+      disabled="{{loading}}"
+    >
+      测试过期检查
+    </button>
+
+
   </view>
 
   <view class="info-section">
@@ -27,14 +44,15 @@
     <view class="info-list">
       <text class="info-item">• 1个用户信息（游戏玩家小王）</text>
       <text class="info-item">• 1个角色（黑桃骑士）</text>
-      <text class="info-item">• 5个物品（治疗药水、魔法卷轴、可乐券、游戏门票、高级武器）</text>
+      <text class="info-item">• 8个物品（治疗药水、魔法卷轴、饮品券、门票、高级武器、充值兑换券、积分、猎杀数）</text>
       <text class="info-item">• 5个每日活动（含物品ID列表奖励）</text>
       <text class="info-item">• 3条积分记录</text>
       <text class="info-item">• 3个商城商品（关联物品）</text>
       <text class="info-item">• 4个背包物品（关联物品）</text>
-      <text class="info-item">• 3种饮品</text>
+      <text class="info-item">• 3种饮品（含价格信息）</text>
       <text class="info-item">• 2个预约记录</text>
       <text class="info-item">• 2条充值记录</text>
+      <text class="info-item">• 8个充值规格（5个积分充值 + 3个门票购买）</text>
     </view>
   </view>
 </view>

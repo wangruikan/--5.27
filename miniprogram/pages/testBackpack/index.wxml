@@ -10,6 +10,22 @@
     <text class="info-text">用户: {{currentUser}}</text>
   </view>
 
+  <view class="filter-section">
+    <text class="filter-label">物品类别筛选：</text>
+    <picker 
+      mode="selector" 
+      range="{{goodsTypeOptions}}" 
+      range-key="label"
+      value="{{selectedGoodsType === null ? 0 : selectedGoodsType + 1}}"
+      bindchange="onGoodsTypeChange"
+    >
+      <view class="picker-view">
+        <text class="picker-text">{{selectedGoodsType === null ? '全部物品' : goodsTypeOptions[selectedGoodsType + 1].label}}</text>
+        <text class="picker-arrow">▼</text>
+      </view>
+    </picker>
+  </view>
+
   <view class="button-section">
     <button 
       class="action-btn primary-btn" 
@@ -39,21 +55,30 @@
         </view>
       </view>
       
-      <view class="item-info">
-        <text class="item-name">物品名称: {{item.itemName}}</text>
-        <text class="item-id">物品ID: {{item.goodsId}}</text>
-        <text class="item-type">物品类型: {{item.goodsType === 0 ? '普通物品' : item.goodsType === 1 ? '饮品券' : item.goodsType === 2 ? '门票' : '未知'}}</text>
-        <text class="item-quantity">数量: x{{item.quantity}}</text>
-      </view>
+             <view class="item-info">
+         <view class="item-main">
+           <text class="item-name">{{item.itemName}}</text>
+           <text class="item-quantity">x{{item.quantity}}</text>
+         </view>
+         <view class="item-details">
+                      <text class="item-type">{{item.goodsType === 0 ? '普通物品' : item.goodsType === 1 ? '饮品券' : item.goodsType === 2 ? '门票' : item.goodsType === 3 ? '充值兑换券' : item.goodsType === 4 ? '积分' : item.goodsType === 5 ? '猎杀数' : item.goodsType === 6 ? '背包积分' : '未知'}}</text>
+           <text class="item-id">ID: {{item.goodsId}}</text>
+         </view>
+         <!-- 只有背包积分才显示使用按钮 -->
+         <view class="item-actions" wx:if="{{item.goodsType === 6}}">
+           <button 
+             class="use-btn" 
+             bindtap="useBackpackPoints" 
+             data-index="{{index}}"
+           >
+             使用背包积分
+           </button>
+         </view>
+       </view>
       
-      <view class="source-info" wx:if="{{item.source}}">
-        <text class="source-text">来源: {{item.source}}</text>
-        <text class="source-id" wx:if="{{item.sourceId}}">来源ID: {{item.sourceId}}</text>
-      </view>
-      
-      <view class="time-info">
-        <text class="stored-time">存入时间: {{item.storedAt}}</text>
-        <text class="used-time" wx:if="{{item.usedAt}}">使用时间: {{item.usedAt}}</text>
+      <view class="item-footer">
+        <text class="source-text" wx:if="{{item.source}}">{{item.source}}</text>
+        <text class="stored-time">{{item.storedAt}}</text>
       </view>
     </view>
   </view>

@@ -19,14 +19,14 @@
       {{loading ? '获取中...' : '获取活动列表'}}
     </button>
     
-         <button 
-       class="action-btn select-all-btn" 
-       bindtap="selectAllAvailable"
-       disabled="{{activityList.length === 0}}"
-       wx:if="{{activityList.length > 0}}"
-     >
-       全选可领取
-     </button>
+    <button 
+      class="action-btn select-all-btn" 
+      bindtap="selectAllAvailable"
+      disabled="{{activityList.length === 0}}"
+      wx:if="{{activityList.length > 0}}"
+    >
+      全选可领取
+    </button>
      
      <button 
        class="action-btn claim-btn" 
@@ -36,21 +36,32 @@
      >
        {{claiming ? '领取中...' : '一键领取 (' + selectedActivities.length + '/' + availableCount + ')'}}
      </button>
+     
+     <button 
+       class="action-btn delete-btn" 
+       bindtap="deleteClaimedActivities"
+       disabled="{{deleting}}"
+       wx:if="{{activityList.length > 0}}"
+     >
+       {{deleting ? '删除中...' : '删除已领取活动'}}
+     </button>
   </view>
 
   <view class="activity-list" wx:if="{{activityList.length > 0}}">
     <text class="section-title">活动列表 ({{activityList.length}}个)</text>
     
-         <view class="activity-item {{selectedActivities.indexOf(item._id) > -1 ? 'selected' : ''}}" 
-           wx:for="{{activityList}}" 
-           wx:key="_id"
-           bindtap="selectActivity"
-           data-index="{{index}}">
+    <view class="activity-item {{selectedActivities.indexOf(item._id) > -1 ? 'selected' : ''}}" 
+      wx:for="{{activityList}}" 
+      wx:key="_id"
+      bindtap="selectActivity"
+      data-index="{{index}}">
        <view class="activity-header">
          <text class="activity-tag">{{item.tag}}</text>
          <view class="activity-actions">
            <view class="status-indicator">
-             <text class="status-text available">未领取</text>
+             <text class="status-text {{item.hasClaimed ? 'claimed' : 'available'}}">
+               {{item.hasClaimed ? '已领取' : '未领取'}}
+             </text>
            </view>
            <view class="select-indicator" wx:if="{{selectedActivities.indexOf(item._id) > -1}}">
              ✅

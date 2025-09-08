@@ -88,6 +88,16 @@
   color: #999;
 }
 
+.delete-btn {
+  background: linear-gradient(135deg, #dc3545 0%, #c82333 100%);
+  color: white;
+}
+
+.delete-btn:disabled {
+  background: #ccc;
+  color: #999;
+}
+
 .activity-list {
   margin-bottom: 30rpx;
 }
@@ -153,6 +163,11 @@
 
 .status-text.available {
   background: #28a745;
+  color: white;
+}
+
+.status-text.claimed {
+  background: #6c757d;
   color: white;
 }
 

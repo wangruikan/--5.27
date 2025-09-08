@@ -11,6 +11,8 @@ Page({
 
   onLoad() {
     this.getOpenId()
+    // 自动获取用户信息
+    this.testGetUserInfo()
   },
 
   // 获取openid

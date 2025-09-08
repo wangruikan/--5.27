@@ -6,10 +6,10 @@
   </view>
 
   <!-- 用户信息填写表单 -->
-  <view wx:if="{{isNewUser && !loading}}" class="profile-form">
+  <view wx:if="{{!loading}}" class="profile-form">
     <view class="header">
       <text class="title">个人信息</text>
-      <text class="subtitle">请完善您的个人信息</text>
+      <text class="subtitle">{{isNewUser ? '请完善您的个人信息' : '编辑您的个人信息'}}</text>
     </view>
 
     <!-- 头像上传 -->
@@ -92,10 +92,10 @@
     <view class="button-section">
       <button 
         class="confirm-btn" 
-        bindtap="createUser"
+        bindtap="{{isNewUser ? 'createUser' : 'updateUser'}}"
         disabled="{{loading}}"
       >
-        {{loading ? '创建中...' : '确认'}}
+        {{loading ? (isNewUser ? '创建中...' : '更新中...') : (isNewUser ? '确认' : '保存修改')}}
       </button>
     </view>
   </view>

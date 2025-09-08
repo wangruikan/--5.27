@@ -102,6 +102,20 @@
   gap: 15rpx;
 }
 
+.purchase-btn {
+  background: #ff6b6b;
+  color: white;
+  font-size: 24rpx;
+  padding: 10rpx 20rpx;
+  border-radius: 20rpx;
+  border: none;
+}
+
+.purchase-btn:disabled {
+  background: #ccc;
+  color: #999;
+}
+
 .copy-btn {
   background: #007aff;
   color: white;

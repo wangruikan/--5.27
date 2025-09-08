@@ -5,6 +5,11 @@ Page({
   data: {
     envId: '',
     currentUser: '',
+    userInfo: null,
+    userPermission: null,
+    permissionText: '',
+    isAdmin: false,
+    isSuperAdmin: false,
     powerList: [{
       title: '云函数',
       tip: '安全、免鉴权、免部署的云函数',
@@ -46,20 +51,69 @@ Page({
 
   // 获取当前用户信息
   getCurrentUser() {
+    wx.showLoading({
+      title: '加载中...'
+    });
+
     wx.cloud.callFunction({
       name: 'quickstartFunctions',
       data: {
-        type: 'getOpenId'
+        type: 'getUserInfo'
       }
     }).then(result => {
-      if (result.result && result.result.openid) {
-        this.setData({
-          currentUser: result.result.openid.substring(0, 10) + '...'
+      wx.hideLoading();
+      
+      if (result.result.success) {
+        const { user, shop } = result.result.data;
+        if (user) {
+          const permission = user.permission || 3;
+          const isAdmin = permission === 1 || permission === 2;
+          
+          this.setData({
+            currentUser: user.username,
+            userInfo: user,
+            userPermission: permission,
+            permissionText: this.getPermissionText(permission),
+            isAdmin: isAdmin,
+            isSuperAdmin: permission === 1
+          });
+
+          // 如果是管理员或超级管理员，跳转到管理员后台
+          if (isAdmin) {
+            wx.redirectTo({
+              url: '/pages/admin/index'
+            });
+          }
+        } else {
+          // 用户不存在，跳转到用户资料页面
+          wx.redirectTo({
+            url: '/pages/userProfile/index'
+          });
+        }
+      } else {
+        wx.showToast({
+          title: '获取用户信息失败',
+          icon: 'error'
         });
       }
     }).catch(err => {
+      wx.hideLoading();
       console.log('获取用户信息失败:', err);
+      wx.showToast({
+        title: '获取用户信息失败',
+        icon: 'error'
+      });
     });
+  },
+
+  // 获取权限文本
+  getPermissionText(permission) {
+    const permissionMap = {
+      1: "超级管理员",
+      2: "管理员", 
+      3: "普通用户"
+    };
+    return permissionMap[permission] || "未知权限";
   },
 
   // 导航到用户信息测试页面
@@ -76,6 +130,13 @@ Page({
     });
   },
 
+  // 导航到排行榜页面
+  navigateToLeaderboard() {
+    wx.navigateTo({
+      url: '/pages/leaderboard/index'
+    });
+  },
+
   navigateToTestPointsShop() {
     wx.navigateTo({
       url: '/pages/testPointsShop/index'
@@ -88,10 +149,71 @@ Page({
     });
   },
 
+  // 跳转到饮品列表测试页面
+  navigateToTestDrinksList() {
+    wx.navigateTo({
+      url: '/pages/testDrinksList/index'
+    });
+  },
+
+  // 跳转到门票预约测试页面
+  navigateToTestBooking() {
+    wx.navigateTo({
+      url: '/pages/testBooking/index'
+    });
+  },
+
+  navigateToTestPoints() {
+    wx.navigateTo({
+      url: '/pages/testPoints/index'
+    });
+  },
+
+
+
+  // 导航到签到测试页面
+  navigateToTestSignIn() {
+    wx.navigateTo({
+      url: '/pages/testSignIn/index'
+    });
+  },
+
   // 导航到测试数据管理页面
   navigateToTestData() {
     wx.navigateTo({
       url: '/pages/testData/index'
+    });
+  },
+
+  navigateToTestUserActions() {
+    wx.navigateTo({
+      url: '/pages/testUserActions/index'
+    });
+  },
+
+  navigateToTestTicketPurchase() {
+    wx.navigateTo({
+      url: '/pages/testTicketPurchase/index'
+    });
+  },
+
+  navigateToQRCodeGenerator() {
+    wx.navigateTo({
+      url: '/pages/qrCodeGenerator/index'
+    });
+  },
+
+  navigateToTestRechargeSpecs() {
+    wx.navigateTo({
+      url: '/pages/testRechargeSpecs/index'
+    });
+  },
+
+
+  // 导航到用户资料页面
+  navigateToUserProfile() {
+    wx.navigateTo({
+      url: '/pages/userProfile/index'
     });
   },
 

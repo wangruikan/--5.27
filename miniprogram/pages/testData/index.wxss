@@ -60,6 +60,21 @@
   color: white;
 }
 
+.danger-btn {
+  background: linear-gradient(135deg, #dc3545 0%, #c82333 100%);
+  color: white;
+}
+
+.test-btn {
+  background: linear-gradient(135deg, #4ecdc4 0%, #44a08d 100%);
+  color: white;
+}
+
+.test-btn:active {
+  transform: scale(0.98);
+  background: linear-gradient(135deg, #44a08d 0%, #3a8b7a 100%);
+}
+
 .view-btn:active {
   transform: scale(0.98);
   background: linear-gradient(135deg, #1976D2 0%, #1565C0 100%);

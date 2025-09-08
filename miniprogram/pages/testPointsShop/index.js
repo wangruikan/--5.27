@@ -3,6 +3,7 @@ Page({
   data: {
     shopList: [],
     loading: false,
+    purchasing: false,
     envId: '',
     currentUser: ''
   },
@@ -58,6 +59,61 @@ Page({
     } finally {
       this.setData({ loading: false });
     }
+  },
+
+  // 购买商品
+  async purchaseItem(e) {
+    const { index } = e.currentTarget.dataset;
+    const shopItem = this.data.shopList[index];
+    
+    wx.showModal({
+      title: '确认购买',
+      content: `确定要购买"${shopItem.itemName}"吗？\n价格：${shopItem.price}积分`,
+      confirmText: '购买',
+      cancelText: '取消',
+      success: async (res) => {
+        if (res.confirm) {
+          this.setData({ purchasing: true });
+          
+          try {
+            console.log('开始购买商品:', shopItem._id);
+            
+            const result = await wx.cloud.callFunction({
+              name: 'quickstartFunctions',
+              data: {
+                type: 'purchaseShopItem',
+                shopItemId: shopItem._id
+              }
+            });
+            
+            console.log('购买结果:', result);
+            
+            if (result.result && result.result.success) {
+              const { data } = result.result;
+              
+              wx.showModal({
+                title: '购买成功',
+                content: `${data.message}\n\n商品：${data.itemName}\n消耗积分：${data.price}\n剩余积分：${data.remainingPoints}`,
+                showCancel: false
+              });
+            } else {
+              wx.showToast({
+                title: result.result?.errMsg || '购买失败',
+                icon: 'error'
+              });
+            }
+          } catch (error) {
+            console.error('购买失败:', error);
+            wx.showToast({
+              title: '网络错误',
+              icon: 'error'
+            });
+          } finally {
+            this.setData({ purchasing: false });
+          }
+        }
+      }
+    });
   },
 
   // 复制商品信息到剪贴板
