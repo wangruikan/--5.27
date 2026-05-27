@@ -1,0 +1,88 @@
+{
+	"pages": [ //pages数组中第一项表示应用启动页，参考：https://uniapp.dcloud.io/collocation/pages
+		
+		{
+			"path": "pages/index/index",
+			"style": {
+				"navigationStyle": "custom"
+			}
+		},
+		{
+			"path": "pages/userSetup/userSetup",
+			"style": {
+				"navigationStyle": "custom"
+			}
+		},
+		{
+			"path" : "pages/demo1/demo1",
+			"style" : 
+			{
+				"navigationStyle": "custom"
+			}
+		},
+		{
+			"path" : "pages/demo2/demo2",
+			"style" : 
+			{
+				"navigationStyle": "custom"
+			}
+		},
+		{
+			"path" : "pages/userTest/userTest",
+			"style" : 
+			{
+				"navigationBarTitleText": "用户信息测试"
+			}
+		},
+		{
+			"path" : "pages/personalDetail/personalDetail",
+			"style" : 
+			{
+				"navigationStyle": "custom"
+			}
+		},
+		{
+			"path": "pages/admin/index/index",
+			"style": {"navigationBarTitleText": "管理后台"}
+		},
+		{
+			"path": "pages/admin/staff", 
+			"style": {"navigationBarTitleText": "人员管理"}
+		},
+		{
+			"path": "pages/admin/shop", 
+			"style": {"navigationBarTitleText": "商城管理"}
+		},
+		{
+			"path": "pages/admin/menu", 
+			"style": {"navigationBarTitleText": "酒单管理"}
+		},
+		{
+			"path": "pages/admin/booking", 
+			"style": {"navigationBarTitleText": "预约列表"}
+		},
+		{
+			"path": "pages/admin/activity", 
+			"style": {"navigationBarTitleText": "活动管理"}
+		},
+		{
+			"path": "pages/admin/activityList",
+			"style": {"navigationBarTitleText": "活动列表"}
+		},
+		{
+			"path": "pages/admin/userList", 
+			"style": {"navigationBarTitleText": "用户列表"}
+		},
+		{
+			"path": "pages/admin/review", 
+			"style": {"navigationBarTitleText": "积分审核"}
+		}
+	],
+	"globalStyle": {
+		// "navigationBarTextStyle": "black",
+		// "navigationBarTitleText": "uni-app",
+		// "navigationBarBackgroundColor": "#F8F8F8",
+		// "backgroundColor": "#F8F8F8"
+	},
+	"uniIdRouter": {}
+}

@@ -9,6 +9,158 @@ cloud.init({
 
 const db = cloud.database();
 
+// ==================== 等级经验系统配置 ====================
+// 等级称号配置
+const LEVEL_TITLES = {
+  1: { title: '德州萌新', description: '刚踏入牌桌的新手，仅掌握最基础的牌型规则，以熟悉对局流程、了解盲注机制为核心目标，无实战策略储备' },
+  10: { title: '桌台熟手', description: '已完成新手过渡期，能熟练执行跟注、弃牌、加注等基础操作，可识别简单的诈唬行为，能稳定参与多人初级对局' },
+  20: { title: '策略牌手', description: '具备初步的位置策略意识，会结合起手牌质量制定下注计划，诈唬成功率显著提升，可在中低盲注对局中稳定盈利' },
+  30: { title: '竞技精英', description: '能掌控中高盲注对局节奏，精通底池赔率计算，可识别高阶诈唬，在锦标赛中常能闯入决赛圈，具备小范围赛事竞争力' },
+  50: { title: '德州宗师', description: '形成成熟的个人打法体系（紧凶/松凶），能适配各类桌型（单挑/6人/9人），多次斩获锦标赛季军及以上荣誉，具备职业级基础' },
+  70: { title: '底池之神', description: '拥有近乎精准的对手手牌范围预判能力，绝境翻盘率极高，能主导超大型底池博弈，是全服知名的技术型高玩' },
+  90: { title: '德州天尊', description: '全服极少数玩家可达的高阶称号，赛事荣誉满贯，开创专属打法流派，常受邀参与官方赛事解说，对游戏生态有标杆性影响' },
+  100: { title: '扑克之神', description: '游戏内等级天花板专属称号，代表德州扑克领域的终极实力，手握多项全服赛事纪录，是所有玩家的终极荣誉追求' }
+};
+
+// 积分经验封顶配置
+const POINTS_EXP_CAP = {
+  1: 800, 2: 800, 3: 800, 4: 800, 5: 800,
+  6: 1200, 7: 1200, 8: 1200, 9: 1200, 10: 1200,
+  11: 2000, 12: 2000, 13: 2000, 14: 2000, 15: 2000,
+  16: 3000, 17: 3000, 18: 3000, 19: 3000, 20: 3000,
+  21: 4000, 22: 4000, 23: 4000, 24: 4000, 25: 4000,
+  26: 5000, 27: 5000, 28: 5000, 29: 5000
+};
+
+// 经验计算系数
+const EXP_COEFFICIENTS = {
+  POSITIVE_POINTS: 0.8,
+  NEGATIVE_POINTS: 0.4,
+  KILL_BASE: 150,
+  DURATION_BASE: 450
+};
+
+// 计算单局经验
+const calculateGameExp = (points, kills, duration, level) => {
+  const pointsCoef = points >= 0 ? EXP_COEFFICIENTS.POSITIVE_POINTS : EXP_COEFFICIENTS.NEGATIVE_POINTS;
+  let pointsExp = Math.abs(points) * pointsCoef;
+  
+  if (level < 30 && POINTS_EXP_CAP[level]) {
+    pointsExp = Math.min(pointsExp, POINTS_EXP_CAP[level]);
+  }
+  
+  const killsExp = EXP_COEFFICIENTS.KILL_BASE * kills;
+  const durationExp = EXP_COEFFICIENTS.DURATION_BASE * duration;
+  const totalExp = Math.floor(pointsExp + killsExp + durationExp);
+  
+  return {
+    pointsExp: Math.floor(pointsExp),
+    killsExp,
+    durationExp,
+    totalExp
+  };
+};
+
+// 计算等级所需经验
+const getLevelRequiredExp = (level) => {
+  if (level < 1) return 0;
+  if (level > 100) return Infinity;
+  
+  if (level <= 10) return 500 * level;
+  
+  if (level <= 20) {
+    let exp = 5000;
+    for (let i = 11; i <= level; i++) {
+      exp = Math.floor(exp * 1.2 + 2000);
+    }
+    return exp;
+  }
+  
+  if (level <= 30) {
+    let exp = getLevelRequiredExp(20);
+    for (let i = 21; i <= level; i++) {
+      exp = Math.floor(exp * 1.4 + 5000);
+    }
+    return exp;
+  }
+  
+  if (level <= 50) {
+    let exp = getLevelRequiredExp(30);
+    for (let i = 31; i <= level; i++) {
+      exp = Math.floor(exp * 1.6 + 10000);
+    }
+    return exp;
+  }
+  
+  if (level <= 70) {
+    let exp = getLevelRequiredExp(50);
+    for (let i = 51; i <= level; i++) {
+      exp = Math.floor(exp * 1.8 + 20000);
+    }
+    return exp;
+  }
+  
+  if (level <= 90) {
+    let exp = getLevelRequiredExp(70);
+    for (let i = 71; i <= level; i++) {
+      exp = Math.floor(exp * 2.0 + 50000);
+    }
+    return exp;
+  }
+  
+  let exp = getLevelRequiredExp(90);
+  for (let i = 91; i <= level; i++) {
+    exp = Math.floor(exp * 2.2 + 100000);
+  }
+  return exp;
+};
+
+// 获取等级称号
+const getLevelTitle = (level) => {
+  const titleLevels = Object.keys(LEVEL_TITLES).map(Number).sort((a, b) => a - b);
+  let currentTitleLevel = 1;
+  for (const titleLevel of titleLevels) {
+    if (level >= titleLevel) {
+      currentTitleLevel = titleLevel;
+    } else {
+      break;
+    }
+  }
+  return {
+    level: currentTitleLevel,
+    ...LEVEL_TITLES[currentTitleLevel]
+  };
+};
+
+// 计算升级
+const calculateLevelUp = (currentLevel, currentExp, addExp) => {
+  let level = currentLevel;
+  let exp = currentExp + addExp;
+  const levelUps = [];
+  
+  while (level < 100) {
+    const requiredExp = getLevelRequiredExp(level);
+    if (exp >= requiredExp) {
+      exp -= requiredExp;
+      level++;
+      levelUps.push({
+        level,
+        title: getLevelTitle(level).title
+      });
+    } else {
+      break;
+    }
+  }
+  
+  return {
+    newLevel: level,
+    newExp: exp,
+    levelUps,
+    isLevelUp: levelUps.length > 0
+  };
+};
+// ==================== 等级经验系统配置结束 ====================
+
 // 微信公众平台测试号配置
 const WECHAT_CONFIG = {
   appId: 'wxdcdf0d04d9cdacd5',
@@ -417,7 +569,7 @@ const claimActivityReward = async (event) => {
             const newBackpackItem = {
               _id: Date.now() + Math.floor(Math.random() * 1000),
               userId: userId,
-              goodsId: goodsId,
+              goodsId: parseInt(goodsId) || goodsId,  // 统一使用数字格式
               quantity: size,
               source: "活动奖励",
               sourceId: activityId,
@@ -448,7 +600,7 @@ const claimActivityReward = async (event) => {
             const newBackpackItem = {
               _id: Date.now() + Math.floor(Math.random() * 1000),
               userId: userId,
-              goodsId: goodsId,
+              goodsId: parseInt(goodsId) || goodsId,  // 统一使用数字格式
               quantity: size,
               source: "活动奖励",
               sourceId: activityId,
@@ -597,32 +749,30 @@ const getPointsShopList = async (event) => {
       console.log('物品数量:', goods.length);
       console.log('用户店铺ID:', userShopId);
       
-      // 处理商城列表，关联物品信息
+      // 处理商城列表，关联物品信息（只显示已上架的商品）
       let shopList = pointsShop
-        .filter(item => !item.isDeleted)
+        .filter(item => !item.isDeleted && item.isActive !== false)
         .map(shopItem => {
           // 查找对应的物品信息
           const goodsItem = goods.find(g => g._id === shopItem.goodsId && !g.isDeleted);
           // 查找对应的店铺信息
           const shop = shops.find(s => s._id === shopItem.shopId && !s.isDeleted);
           
-          if (goodsItem) {
-            return {
-              _id: shopItem._id,
-              goodsId: shopItem.goodsId,
-              shopId: shopItem.shopId,
-              shopName: shop ? shop.name : '未知店铺',
-              itemName: goodsItem.itemName,
-              itemImage: goodsItem.itemImage,
-              goodsType: goodsItem.goodsType,
-              oldPrice: shopItem.oldPrice || 0,
-              price: shopItem.price || 0,
-              createdAt: shopItem.createdAt
-            };
-          }
-          return null;
+          // 优先使用 pointsShop 中保存的名称和图片，如果没有则用 goods 中的
+          return {
+            _id: shopItem._id,
+            goodsId: shopItem.goodsId,
+            shopId: shopItem.shopId,
+            shopName: shop ? shop.name : '未知店铺',
+            // 优先使用 pointsShop 中的字段
+            itemName: shopItem.name || (goodsItem ? goodsItem.itemName : '未知商品'),
+            itemImage: shopItem.imageUrl || (goodsItem ? goodsItem.itemImage : ''),
+            goodsType: goodsItem ? goodsItem.goodsType : 0,
+            oldPrice: shopItem.oldPrice || 0,
+            price: shopItem.price || 0,
+            createdAt: shopItem.createdAt
+          };
         })
-        .filter(item => item !== null); // 过滤掉没有对应物品的商品
       
       // 如果用户已登录，只显示用户绑定店铺的商品
       if (userShopId) {
@@ -661,12 +811,12 @@ const addPointsShopItem = async (event) => {
     const wxContext = cloud.getWXContext();
     const openid = wxContext.OPENID;
     
-    const { itemName, oldPrice, price, shopId } = event; // 超级管理员可以指定shopId
+    const { name, description, price, imageUrl, category, shopId } = event; // 超级管理员可以指定shopId
     
-    if (!itemName || !oldPrice || !price) {
+    if (!name || !price) {
       return {
         success: false,
-        errMsg: "商品名称、原价和现价不能为空"
+        errMsg: "商品名称和价格不能为空"
       };
     }
     
@@ -697,15 +847,15 @@ const addPointsShopItem = async (event) => {
       }
       
       // 查找物品表中是否有相同名称的物品
-      let goodsItem = goods.find(g => g.itemName === itemName && !g.isDeleted);
+      let goodsItem = goods.find(g => g.itemName === name && !g.isDeleted);
       
       if (!goodsItem) {
         // 如果没有找到相同名称的物品，创建一个新的物品
         const newGoodsId = Date.now() + Math.floor(Math.random() * 1000);
         goodsItem = {
           _id: newGoodsId,
-          itemName: itemName,
-          itemImage: "https://mmbiz.qpic.cn/mmbiz/icTdbqWNOwNRna42FI242Lcia07jQodd2FJGIYQfG0LAJGFxM4FbnQP6yfMxBgJ0F3YRqJCJ1aPAK2dQagdusBZg/0", // 默认图片
+          itemName: name,
+          itemImage: imageUrl || "https://mmbiz.qpic.cn/mmbiz/icTdbqWNOwNRna42FI242Lcia07jQodd2FJGIYQfG0LAJGFxM4FbnQP6yfMxBgJ0F3YRqJCJ1aPAK2dQagdusBZg/0", // 使用传入的图片或默认图片
           goodsType: 0, // 默认普通物品
           storedAt: new Date(),
           usedAt: null,
@@ -731,8 +881,11 @@ const addPointsShopItem = async (event) => {
         _id: Date.now() + Math.floor(Math.random() * 1000),
         goodsId: goodsItem._id,
         shopId: targetShopId,
-        oldPrice: parseInt(oldPrice),
+        name: name,
+        description: description || "",
         price: parseInt(price),
+        imageUrl: imageUrl || "",
+        category: category || "",
         createdAt: new Date(),
         isDeleted: false
       };
@@ -774,17 +927,18 @@ const addPointsShopItem = async (event) => {
 // 管理员：更新积分商城商品
 const updatePointsShopItem = async (event) => {
   try {
-    console.log('更新积分商城商品');
+    console.log('更新积分商城商品, 接收参数:', JSON.stringify(event));
     
     const wxContext = cloud.getWXContext();
     const openid = wxContext.OPENID;
     
-    const { shopItemId, oldPrice, price, shopId } = event; // 超级管理员可以指定shopId
+    const { itemId, name, description, price, imageUrl, category, shopId, isActive } = event; // 超级管理员可以指定shopId
+    console.log('解析后 - itemId:', itemId, 'imageUrl:', imageUrl);
     
-    if (!shopItemId || !oldPrice || !price) {
+    if (!itemId || !price) {
       return {
         success: false,
-        errMsg: "商品ID、原价和现价不能为空"
+        errMsg: "商品ID和价格不能为空"
       };
     }
     
@@ -795,6 +949,7 @@ const updatePointsShopItem = async (event) => {
       const gamesData = gamesResult.data[0];
       const users = gamesData.users || [];
       const pointsShop = gamesData.pointsShop || [];
+      const goods = gamesData.goods || []; // 添加goods引用，用于同步更新
       
       // 查找当前用户
       const currentUser = users.find(u => u._openid === openid && !u.isDeleted);
@@ -814,7 +969,7 @@ const updatePointsShopItem = async (event) => {
       }
       
       // 查找要更新的商品
-      const shopItemIndex = pointsShop.findIndex(item => item._id === parseInt(shopItemId) && !item.isDeleted);
+      const shopItemIndex = pointsShop.findIndex(item => item._id === parseInt(itemId) && !item.isDeleted);
       
       if (shopItemIndex === -1) {
         return {
@@ -840,16 +995,40 @@ const updatePointsShopItem = async (event) => {
       }
       
       // 更新商品信息
+      console.log('更新前 - 原imageUrl:', shopItem.imageUrl, '新imageUrl:', imageUrl);
+      // 只有当imageUrl是有效值（非空）时才更新，否则保持原值
+      const newImageUrl = (imageUrl && imageUrl.trim()) ? imageUrl : shopItem.imageUrl;
+      console.log('最终使用的imageUrl:', newImageUrl);
+      
+      const newName = name || shopItem.name;
       pointsShop[shopItemIndex] = {
         ...shopItem,
-        oldPrice: parseInt(oldPrice),
-        price: parseInt(price)
+        name: newName,
+        description: description || shopItem.description,
+        price: parseInt(price),
+        imageUrl: newImageUrl,
+        category: category || shopItem.category,
+        isActive: isActive !== undefined ? isActive : shopItem.isActive,
+        updatedAt: new Date()
       };
       
-      // 更新数据库
+      // 同时更新 goods 表中对应物品的名称和图片（保持背包显示一致）
+      const goodsIndex = goods.findIndex(g => g._id === shopItem.goodsId && !g.isDeleted);
+      if (goodsIndex !== -1) {
+        goods[goodsIndex] = {
+          ...goods[goodsIndex],
+          itemName: newName,
+          itemImage: newImageUrl || goods[goodsIndex].itemImage,
+          updatedAt: new Date()
+        };
+        console.log('同步更新goods表:', goods[goodsIndex]);
+      }
+      
+      // 更新数据库（同时更新 pointsShop 和 goods）
       await db.collection("games").doc(gamesResult.data[0]._id).update({
         data: {
-          pointsShop: pointsShop
+          pointsShop: pointsShop,
+          goods: goods
         }
       });
       
@@ -881,9 +1060,9 @@ const deletePointsShopItem = async (event) => {
     const wxContext = cloud.getWXContext();
     const openid = wxContext.OPENID;
     
-    const { shopItemId, shopId } = event; // 超级管理员可以指定shopId
+    const { itemId, shopId } = event; // 超级管理员可以指定shopId
     
-    if (!shopItemId) {
+    if (!itemId) {
       return {
         success: false,
         errMsg: "商品ID不能为空"
@@ -920,13 +1099,13 @@ const deletePointsShopItem = async (event) => {
       if (currentUser.permission === 1 && shopId) {
         // 超级管理员指定了店铺ID，在该店铺中查找商品
         shopItemIndex = pointsShop.findIndex(item => 
-          item._id === parseInt(shopItemId) && 
+          item._id === parseInt(itemId) && 
           !item.isDeleted && 
           item.shopId === shopId
         );
       } else {
         // 普通查找
-        shopItemIndex = pointsShop.findIndex(item => item._id === parseInt(shopItemId) && !item.isDeleted);
+        shopItemIndex = pointsShop.findIndex(item => item._id === parseInt(itemId) && !item.isDeleted);
       }
       
       if (shopItemIndex === -1) {
@@ -1042,21 +1221,24 @@ const getPointsShopItemsForAdmin = async (event) => {
           // 查找对应的店铺信息
           const shop = shops.find(s => s._id === shopItem.shopId && !s.isDeleted);
           
-          if (goodsItem) {
-            return {
-              _id: shopItem._id,
-              goodsId: shopItem.goodsId,
-              shopId: shopItem.shopId,
-              shopName: shop ? shop.name : '未知店铺',
-              itemName: goodsItem.itemName,
-              itemImage: goodsItem.itemImage,
-              goodsType: goodsItem.goodsType,
-              oldPrice: shopItem.oldPrice || 0,
-              price: shopItem.price || 0,
-              createdAt: shopItem.createdAt
-            };
-          }
-          return null;
+          // 优先使用 pointsShop 中的字段，如果没有则用 goods 中的
+          return {
+            _id: shopItem._id,
+            goodsId: shopItem.goodsId,
+            shopId: shopItem.shopId,
+            shopName: shop ? shop.name : '未知店铺',
+            // 优先使用 pointsShop 中保存的名称和图片
+            name: shopItem.name || (goodsItem ? goodsItem.itemName : '未知商品'),
+            itemName: shopItem.name || (goodsItem ? goodsItem.itemName : '未知商品'),
+            imageUrl: shopItem.imageUrl || (goodsItem ? goodsItem.itemImage : ''),
+            itemImage: shopItem.imageUrl || (goodsItem ? goodsItem.itemImage : ''),
+            description: shopItem.description || '',
+            goodsType: goodsItem ? goodsItem.goodsType : 0,
+            oldPrice: shopItem.oldPrice || 0,
+            price: shopItem.price || 0,
+            isActive: shopItem.isActive !== false, // 默认上架
+            createdAt: shopItem.createdAt
+          };
         })
         .filter(item => item !== null); // 过滤掉没有对应物品的商品
       
@@ -1169,13 +1351,27 @@ const purchaseDrink = async (event) => {
       
     } else if (paymentType === 'coupon') {
       // 使用饮品券购买
-      // 查找用户的饮品券
-      const drinkCoupon = backpacks.find(b => 
-        b.userId === currentUser._id && 
-        b.goodsId === 1003 && // 可乐券的ID
-        !b.isDeleted && 
-        b.quantity > 0
+      // 先从goods表获取饮品券的ID列表
+      const goods = gamesData.goods || [];
+      const drinkCouponGoods = goods.filter(g => 
+        (g.goodsType === 1 || (g.itemName && g.itemName.includes('饮品券'))) && !g.isDeleted
       );
+      const drinkCouponIds = drinkCouponGoods.map(g => g._id);
+      
+      console.log('饮品券物品IDs:', drinkCouponIds);
+      
+      // 查找用户的饮品券（兼容字符串和数字格式，支持ID匹配和类型匹配）
+      const drinkCoupon = backpacks.find(b => {
+        if (String(b.userId) !== String(currentUser._id) || b.isDeleted || b.quantity <= 0) {
+          return false;
+        }
+        // 检查是否是饮品券
+        const goodsId = parseInt(b.goodsId) || b.goodsId;
+        const isIdMatch = goodsId === 1003 || b.goodsId === '1003' || drinkCouponIds.includes(goodsId) || drinkCouponIds.includes(b.goodsId);
+        return isIdMatch;
+      });
+      
+      console.log('找到的饮品券:', drinkCoupon);
       
       if (!drinkCoupon) {
         return {
@@ -1258,8 +1454,17 @@ const getDrinksList = async (event) => {
       console.log('饮品数量:', drinks.length);
       console.log('用户店铺ID:', userShopId);
       
-      // 过滤未删除的饮品，并根据用户店铺筛选
-      let drinksList = drinks.filter(drink => !drink.isDeleted);
+      // 过滤未删除和已下架的饮品，并根据用户店铺筛选
+      // 只显示 isActive === true 的饮品（如果没有 isActive 字段则默认显示）
+      let drinksList = drinks.filter(drink => {
+        if (drink.isDeleted) return false;
+        // 如果有 isActive 字段，必须为 true 才显示
+        if (drink.hasOwnProperty('isActive')) {
+          return drink.isActive === true;
+        }
+        // 旧数据没有 isActive 字段，默认显示
+        return true;
+      });
       
       // 如果用户已登录，只显示用户绑定店铺的饮品
       if (userShopId) {
@@ -1359,6 +1564,7 @@ const addDrink = async (event) => {
         imageUrl: imageUrl || "https://mmbiz.qpic.cn/mmbiz/icTdbqWNOwNRna42FI242Lcia07jQodd2FJGIYQfG0LAJGFxM4FbnQP6yfMxBgJ0F3YRqJCJ1aPAK2dQagdusBZg/0", // 默认图片
         price: parseInt(price),
         description: description || "",
+        isActive: true, // 默认上架
         createdAt: new Date(),
         isDeleted: false
       };
@@ -1401,12 +1607,12 @@ const updateDrink = async (event) => {
     const wxContext = cloud.getWXContext();
     const openid = wxContext.OPENID;
     
-    const { drinkId, name, imageUrl, price, description, shopId } = event; // 超级管理员可以指定shopId
+    const { drinkId, name, imageUrl, price, description, shopId, isActive } = event; // 超级管理员可以指定shopId
     
-    if (!drinkId || !name || !price) {
+    if (!drinkId) {
       return {
         success: false,
-        errMsg: "饮品ID、名称和价格不能为空"
+        errMsg: "饮品ID不能为空"
       };
     }
     
@@ -1473,12 +1679,18 @@ const updateDrink = async (event) => {
       }
       
       // 更新饮品信息
+      // 只有当imageUrl是有效值（非空）时才更新，否则保持原值
+      const newImageUrl = (imageUrl && imageUrl.trim()) ? imageUrl : drink.imageUrl;
+      console.log('更新饮品 - 原imageUrl:', drink.imageUrl, '新imageUrl:', imageUrl, '最终:', newImageUrl);
+      
       drinks[drinkIndex] = {
         ...drink,
-        name: name,
-        imageUrl: imageUrl || drink.imageUrl,
-        price: parseInt(price),
-        description: description || drink.description
+        name: name || drink.name,
+        imageUrl: newImageUrl,
+        price: price !== undefined ? parseInt(price) : drink.price,
+        description: description !== undefined ? description : drink.description,
+        isActive: isActive !== undefined ? isActive : drink.isActive,
+        updatedAt: new Date()
       };
       
       // 更新数据库
@@ -1747,9 +1959,9 @@ const purchaseShopItem = async (event) => {
     const wxContext = cloud.getWXContext();
     const openid = wxContext.OPENID;
     
-    const { shopItemId } = event; // 商城商品ID
+    const { itemId, quantity } = event; // 商城商品ID和购买数量
     
-    if (!shopItemId) {
+    if (!itemId) {
       return {
         success: false,
         errMsg: "请提供有效的商品ID"
@@ -1784,7 +1996,7 @@ const purchaseShopItem = async (event) => {
     const userId = currentUser._id;
     
     // 查找要购买的商品
-    const shopItem = pointsShop.find(item => item._id === shopItemId && !item.isDeleted);
+    const shopItem = pointsShop.find(item => item._id === parseInt(itemId) && !item.isDeleted);
     if (!shopItem) {
       return {
         success: false,
@@ -1801,39 +2013,43 @@ const purchaseShopItem = async (event) => {
       };
     }
     
+    // 计算总价格
+    const purchaseQuantity = quantity || 1; // 默认购买数量为1
+    const totalPrice = shopItem.price * purchaseQuantity;
+    
     // 检查用户积分是否足够
-    if (currentUser.points < shopItem.price) {
+    if (currentUser.points < totalPrice) {
       return {
         success: false,
-        errMsg: `积分不足，需要${shopItem.price}积分，当前只有${currentUser.points}积分`
+        errMsg: `积分不足，需要${totalPrice}积分，当前只有${currentUser.points}积分`
       };
     }
     
     // 扣除用户积分
     const userIndex = users.findIndex(u => u._id === userId);
     if (userIndex !== -1) {
-      users[userIndex].points -= shopItem.price;
+      users[userIndex].points -= totalPrice;
       users[userIndex].updatedAt = new Date();
       
       // 记录积分减少行为
       await recordUserAction({
         actionType: 'points_subtract',
         actionDetail: '商城购买',
-        amount: shopItem.price,
+        amount: totalPrice,
         itemName: goodsItem.itemName
       });
     }
     
-    // 查找用户背包中是否已有此物品
+    // 查找用户背包中是否已有此物品（兼容字符串和数字格式）
     const existingBackpackItem = backpacks.find(b => 
-      b.userId === userId && 
-      b.goodsId === shopItem.goodsId && 
+      String(b.userId) === String(userId) && 
+      (b.goodsId === shopItem.goodsId || b.goodsId === String(shopItem.goodsId) || String(b.goodsId) === String(shopItem.goodsId)) && 
       !b.isDeleted
     );
     
     if (existingBackpackItem) {
       // 更新数量
-      existingBackpackItem.quantity += 1;
+      existingBackpackItem.quantity += purchaseQuantity;
       existingBackpackItem.updatedAt = new Date();
       console.log(`更新物品数量: ${goodsItem.itemName}, 新数量: ${existingBackpackItem.quantity}`);
     } else {
@@ -1842,15 +2058,15 @@ const purchaseShopItem = async (event) => {
         _id: Date.now() + Math.floor(Math.random() * 1000),
         userId: userId,
         goodsId: shopItem.goodsId,
-        quantity: 1,
+        quantity: purchaseQuantity,
         source: "商城购买",
-        sourceId: shopItemId,
+        sourceId: itemId,
         storedAt: new Date(),
         usedAt: null,
         isDeleted: false
       };
       backpacks.push(newBackpackItem);
-      console.log(`新增物品到背包: ${goodsItem.itemName}`);
+      console.log(`新增物品到背包: ${goodsItem.itemName}, 数量: ${purchaseQuantity}`);
     }
     
     // 更新数据库
@@ -1902,6 +2118,7 @@ const getUserBackpack = async (event) => {
       const backpacks = gamesData.backpacks || [];
       const goods = gamesData.goods || [];
       const users = gamesData.users || [];
+      const pointsShop = gamesData.pointsShop || []; // 添加pointsShop引用
       
       // 查找当前用户
       const currentUser = users.find(u => u._openid === openid && !u.isDeleted);
@@ -1926,28 +2143,36 @@ const getUserBackpack = async (event) => {
       let backpackList = backpacks
         .filter(item => String(item.userId) === String(userId) && !item.isDeleted && item.quantity > 0)
         .map(backpackItem => {
-          // 查找对应的物品信息（支持字符串和数字ID匹配）
-          const goodsItem = goods.find(g => (g._id === parseInt(backpackItem.goodsId) || g._id === backpackItem.goodsId) && !g.isDeleted);
+          const backpackGoodsId = parseInt(backpackItem.goodsId) || backpackItem.goodsId;
           
-          if (goodsItem) {
-            return {
-              _id: backpackItem._id,
-              goodsId: backpackItem.goodsId,
-              itemName: goodsItem.itemName,
-              itemImage: goodsItem.itemImage,
-              goodsType: goodsItem.goodsType,
-              quantity: backpackItem.quantity,
-              source: backpackItem.source,
-              sourceId: backpackItem.sourceId,
-              storedAt: backpackItem.storedAt,
-              usedAt: backpackItem.usedAt
-            };
-          } else {
-            console.log('未找到对应的物品信息，goodsId:', backpackItem.goodsId);
-          }
-          return null;
+          // 查找对应的物品信息（支持字符串和数字ID匹配）
+          const goodsItem = goods.find(g => (g._id === backpackGoodsId || g._id === backpackItem.goodsId) && !g.isDeleted);
+          
+          // 查找pointsShop中是否有更新的名称和图片（通过goodsId关联，支持字符串和数字匹配）
+          const shopItem = pointsShop.find(s => {
+            const shopGoodsId = parseInt(s.goodsId) || s.goodsId;
+            return (shopGoodsId === backpackGoodsId || s.goodsId === backpackItem.goodsId) && !s.isDeleted;
+          });
+          
+          // 优先使用pointsShop中的名称和图片，如果没有则使用goods中的
+          const itemName = (shopItem && shopItem.name) || (goodsItem ? goodsItem.itemName : '未知物品');
+          const itemImage = (shopItem && shopItem.imageUrl) || (goodsItem ? goodsItem.itemImage : '');
+          
+          console.log(`背包物品 ${backpackItem.goodsId}: shopItem=${!!shopItem}, goodsItem=${!!goodsItem}, itemImage=${itemImage}`);
+          
+          return {
+            _id: backpackItem._id,
+            goodsId: backpackItem.goodsId,
+            itemName: itemName,
+            itemImage: itemImage,
+            goodsType: goodsItem ? goodsItem.goodsType : 0,
+            quantity: backpackItem.quantity,
+            source: backpackItem.source,
+            sourceId: backpackItem.sourceId,
+            storedAt: backpackItem.storedAt,
+            usedAt: backpackItem.usedAt
+          };
         })
-        .filter(item => item !== null); // 过滤掉没有对应物品的背包项
       
       // 如果指定了物品类别ID，则进行筛选
       if (goodsType !== undefined && goodsType !== null) {
@@ -1981,6 +2206,94 @@ const getUserBackpack = async (event) => {
   }
 };
 
+// 使用背包物品
+const useBackpackItem = async (event) => {
+  try {
+    console.log('使用背包物品, 参数:', JSON.stringify(event));
+    
+    const wxContext = cloud.getWXContext();
+    const openid = wxContext.OPENID;
+    
+    const { backpackId, quantity = 1 } = event;
+    
+    console.log('backpackId:', backpackId, 'quantity:', quantity, 'openid:', openid);
+    
+    if (!backpackId) {
+      return { success: false, errMsg: '缺少物品ID' };
+    }
+    
+    // 查询games集合
+    const gamesResult = await db.collection("games").get();
+    
+    if (gamesResult.data.length === 0) {
+      return { success: false, errMsg: '数据不存在' };
+    }
+    
+    const gamesData = gamesResult.data[0];
+    const backpacks = gamesData.backpacks || [];
+    const users = gamesData.users || [];
+    
+    console.log('背包物品总数:', backpacks.length);
+    
+    // 查找当前用户
+    const currentUser = users.find(u => u._openid === openid && !u.isDeleted);
+    if (!currentUser) {
+      return { success: false, errMsg: '用户不存在' };
+    }
+    
+    console.log('当前用户ID:', currentUser._id);
+    
+    // 查找该用户的所有背包物品（调试）
+    const userBackpacks = backpacks.filter(b => String(b.userId) === String(currentUser._id) && !b.isDeleted);
+    console.log('用户背包物品:', userBackpacks.map(b => ({ _id: b._id, itemName: b.itemName })));
+    
+    // 查找背包物品
+    const backpackIndex = backpacks.findIndex(b => 
+      String(b._id) === String(backpackId) && 
+      String(b.userId) === String(currentUser._id) && 
+      !b.isDeleted
+    );
+    
+    console.log('查找结果 backpackIndex:', backpackIndex);
+    
+    if (backpackIndex === -1) {
+      return { success: false, errMsg: '物品不存在' };
+    }
+    
+    const backpackItem = backpacks[backpackIndex];
+    
+    if (backpackItem.quantity < quantity) {
+      return { success: false, errMsg: '物品数量不足' };
+    }
+    
+    // 减少物品数量
+    backpacks[backpackIndex].quantity -= quantity;
+    backpacks[backpackIndex].usedAt = new Date().toISOString();
+    
+    // 如果数量为0，标记为已删除
+    if (backpacks[backpackIndex].quantity <= 0) {
+      backpacks[backpackIndex].isDeleted = true;
+    }
+    
+    // 更新数据库
+    await db.collection("games").doc(gamesData._id).update({
+      data: { backpacks }
+    });
+    
+    console.log(`物品 ${backpackId} 使用成功，剩余数量: ${backpacks[backpackIndex].quantity}`);
+    
+    return {
+      success: true,
+      data: {
+        remainingQuantity: backpacks[backpackIndex].quantity
+      }
+    };
+  } catch (error) {
+    console.error('使用背包物品错误:', error);
+    return { success: false, errMsg: error.message };
+  }
+};
+
 // 获取活动列表
 const getActivityList = async (event) => {
   try {
@@ -2000,6 +2313,10 @@ const getActivityList = async (event) => {
       const users = gamesData.users || [];
       const userActivityStates = gamesData.userActivityStates || []; // 新增用户活动状态
       const shops = gamesData.shops || [];
+      
+      // 调试：输出所有用户活动状态
+      console.log('数据库中的 userActivityStates 数量:', userActivityStates.length);
+      console.log('userActivityStates 内容:', JSON.stringify(userActivityStates));
       
       // 查找当前用户
       const currentUser = users.find(u => u._openid === openid && !u.isDeleted);
@@ -2123,6 +2440,16 @@ const getActivityList = async (event) => {
             String(state.activityId) === String(activity._id)
           ) : null;
           
+          // 调试：输出用户活动状态检查
+          if (userId) {
+            console.log(`活动 ${activity._id} 用户状态检查:`, {
+              activityId: activity._id,
+              userId: userId,
+              userState: userState,
+              allUserStates: userActivityStates.filter(s => String(s.userId) === String(userId))
+            });
+          }
+          
           // 查找店铺信息
           const shopInfo = shops.find(s => s._id === activity.shopId && !s.isDeleted);
            
@@ -2144,10 +2471,17 @@ const getActivityList = async (event) => {
         // 过滤掉用户已删除或隐藏的活动
         .filter(activity => {
           if (!userId) return true; // 未登录用户看到所有活动
-          return activity.userStatus !== 'deleted' && activity.userStatus !== 'hidden';
+          const shouldShow = activity.userStatus !== 'deleted' && activity.userStatus !== 'hidden';
+          if (!shouldShow) {
+            console.log(`活动 ${activity._id} 被过滤: userStatus=${activity.userStatus}`);
+          }
+          return shouldShow;
         });
       
-      console.log('处理后的活动列表:', activityList);
+      // 调试：输出用户所有的活动状态记录
+      const currentUserStates = userActivityStates.filter(s => String(s.userId) === String(userId));
+      console.log('当前用户的活动状态记录:', currentUserStates);
+      console.log('处理后的活动列表数量:', activityList.length);
       
       return {
         success: true,
@@ -2248,11 +2582,43 @@ const getUserInfo = async (event) => {
           console.log('角色信息:', character.name, character.description);
         }
         
+        // 实时计算用户排名（按积分排序）
+        const allActiveUsers = users.filter(u => !u.isDeleted);
+        const sortedByPoints = [...allActiveUsers].sort((a, b) => (b.points || 0) - (a.points || 0));
+        const userRank = sortedByPoints.findIndex(u => u._id === user._id) + 1;
+        
+        // 初始化等级和经验（如果不存在）
+        if (typeof user.level === 'undefined') user.level = 1;
+        if (typeof user.exp === 'undefined') user.exp = 0;
+        
+        // 获取等级称号信息
+        const titleInfo = getLevelTitle(user.level);
+        const requiredExp = getLevelRequiredExp(user.level);
+        const expProgress = requiredExp > 0 ? Math.floor((user.exp / requiredExp) * 100) : 0;
+        
+        // 将实时排名和等级信息添加到用户对象中
+        const userWithRank = {
+          ...user,
+          rank: userRank > 0 ? userRank : null,
+          // 等级系统信息
+          levelInfo: {
+            level: user.level,
+            exp: user.exp,
+            requiredExp: requiredExp,
+            expProgress: expProgress,
+            title: titleInfo.title,
+            titleDescription: titleInfo.description
+          }
+        };
+        
+        console.log('用户实时排名:', userRank);
+        console.log('用户等级信息:', userWithRank.levelInfo);
+        
         // 返回用户信息、角色信息和店铺信息
         return {
           success: true,
           data: {
-            user: user,
+            user: userWithRank,
             character: character || null,
             shop: userShop || null
           },
@@ -3202,15 +3568,43 @@ const bookWithTicket = async (event) => {
       };
     }
     
-    // 查找用户的门票（goodsType: 2）
-    const ticketItem = backpacks.find(b => 
-      b.userId === currentUser._id && 
-      b.goodsId === 1004 && // 门票的ID
-      !b.isDeleted && 
-      b.quantity > 0
-    );
+    // 查找用户的门票（goodsType: 2，goodsId: 1004）
+    console.log('查找门票，用户ID:', currentUser._id, '类型:', typeof currentUser._id);
+    
+    // 先找到门票物品（goodsType === 2）
+    const ticketGoods = goods.find(g => g.goodsType === 2 && !g.isDeleted);
+    const ticketGoodsId = ticketGoods ? ticketGoods._id : 1004;
+    console.log('门票物品ID:', ticketGoodsId);
+    
+    // 查找用户背包中的门票（使用字符串比较避免类型问题）
+    const ticketItem = backpacks.find(b => {
+      const userIdMatch = String(b.userId) === String(currentUser._id);
+      const goodsIdMatch = String(b.goodsId) === String(ticketGoodsId);
+      const notDeleted = !b.isDeleted;
+      const hasQuantity = b.quantity > 0;
+      
+      console.log('检查背包物品:', {
+        backpackUserId: b.userId,
+        currentUserId: currentUser._id,
+        userIdMatch,
+        backpackGoodsId: b.goodsId,
+        ticketGoodsId,
+        goodsIdMatch,
+        notDeleted,
+        quantity: b.quantity,
+        hasQuantity
+      });
+      
+      return userIdMatch && goodsIdMatch && notDeleted && hasQuantity;
+    });
+    
+    console.log('找到的门票:', ticketItem);
     
     if (!ticketItem) {
+      // 输出用户所有背包物品用于调试
+      const userBackpack = backpacks.filter(b => String(b.userId) === String(currentUser._id) && !b.isDeleted);
+      console.log('用户背包物品:', userBackpack);
+      
       return {
         success: false,
         errMsg: "没有门票，请先获取门票"
@@ -3279,22 +3673,34 @@ const bookWithTicket = async (event) => {
     // 2. 添加充值兑换券（goodsId: 1006，goodsType: 3）
     console.log('准备添加充值兑换券，当前背包数量:', backpacks.length);
     
-    const newRechargeCoupon = {
-      _id: Date.now() + Math.floor(Math.random() * 1000),
-      userId: currentUser._id,
-      goodsId: 1006, // 充值兑换券ID
-      quantity: 1,
-      source: "预约奖励",
-      sourceId: newBooking._id,
-      storedAt: new Date(),
-      usedAt: null,
-      isDeleted: false
-    };
+    // 检查是否已存在该用户的充值兑换券
+    const existingRechargeCoupon = backpacks.find(b => 
+      String(b.userId) === String(currentUser._id) && 
+      b.goodsId === 1006 && 
+      !b.isDeleted
+    );
     
-    console.log('创建的充值兑换券对象:', newRechargeCoupon);
-    backpacks.push(newRechargeCoupon);
-    console.log('充值兑换券已添加到背包数组，新背包数量:', backpacks.length);
-    console.log('新增充值兑换券到背包:', newRechargeCoupon);
+    if (existingRechargeCoupon) {
+      // 更新数量
+      const couponIndex = backpacks.findIndex(b => b._id === existingRechargeCoupon._id);
+      backpacks[couponIndex].quantity += 1;
+      console.log(`更新充值兑换券数量: +1, 新数量: ${backpacks[couponIndex].quantity}`);
+    } else {
+      // 新增充值兑换券
+      const newRechargeCoupon = {
+        _id: Date.now() + Math.floor(Math.random() * 1000),
+        userId: currentUser._id,
+        goodsId: 1006, // 充值兑换券ID
+        quantity: 1,
+        source: "预约奖励",
+        sourceId: newBooking._id,
+        storedAt: new Date(),
+        usedAt: null,
+        isDeleted: false
+      };
+      backpacks.push(newRechargeCoupon);
+      console.log('新增充值兑换券到背包:', newRechargeCoupon);
+    }
     
     // 更新数据库
     await db.collection("games").doc(gamesData._id).update({
@@ -3325,6 +3731,368 @@ const bookWithTicket = async (event) => {
     
   } catch (error) {
     console.error('门票预约错误:', error);
+    return {
+      success: false,
+      errMsg: error.message
+    };
+  }
+};
+
+// 获取用户预约记录
+const getUserBookings = async (event) => {
+  try {
+    console.log('获取用户预约记录');
+    
+    const wxContext = cloud.getWXContext();
+    const openid = wxContext.OPENID;
+    
+    // 查询games集合
+    const gamesResult = await db.collection("games").get();
+    
+    if (gamesResult.data.length === 0) {
+      return {
+        success: false,
+        errMsg: "数据库不存在"
+      };
+    }
+    
+    const gamesData = gamesResult.data[0];
+    const users = gamesData.users || [];
+    const bookings = gamesData.bookings || [];
+    
+    // 查找当前用户
+    const currentUser = users.find(u => u._openid === openid && !u.isDeleted);
+    if (!currentUser) {
+      return {
+        success: false,
+        errMsg: "用户不存在，请先创建用户信息"
+      };
+    }
+    
+    // 获取用户的预约记录
+    const userBookings = bookings.filter(booking => 
+      booking.userId === currentUser._id && !booking.isDeleted
+    );
+    
+    // 按预约时间排序（最新的在前）
+    userBookings.sort((a, b) => new Date(b.time) - new Date(a.time));
+    
+    console.log(`用户 ${currentUser.username} 的预约记录数量:`, userBookings.length);
+    
+    return {
+      success: true,
+      data: {
+        bookings: userBookings.map(booking => ({
+          _id: booking._id,
+          time: booking.time,
+          session: booking.session,
+          createdAt: booking.createdAt,
+          status: new Date(booking.time) > new Date() ? 'upcoming' : 'completed' // 判断是否已完成
+        })),
+        total: userBookings.length
+      }
+    };
+    
+  } catch (error) {
+    console.error('获取用户预约记录错误:', error);
+    return {
+      success: false,
+      errMsg: error.message
+    };
+  }
+};
+
+// 取消预约
+const cancelBooking = async (event) => {
+  try {
+    console.log('取消预约');
+    
+    const wxContext = cloud.getWXContext();
+    const openid = wxContext.OPENID;
+    
+    const { bookingId } = event;
+    
+    if (!bookingId) {
+      return { success: false, errMsg: '缺少预约ID' };
+    }
+    
+    // 查询games集合
+    const gamesResult = await db.collection("games").get();
+    
+    if (gamesResult.data.length === 0) {
+      return { success: false, errMsg: '数据不存在' };
+    }
+    
+    const gamesData = gamesResult.data[0];
+    const bookings = gamesData.bookings || [];
+    const users = gamesData.users || [];
+    
+    // 查找当前用户
+    const currentUser = users.find(u => u._openid === openid && !u.isDeleted);
+    if (!currentUser) {
+      return { success: false, errMsg: '用户不存在' };
+    }
+    
+    // 查找预约记录
+    const bookingIndex = bookings.findIndex(b => 
+      String(b._id) === String(bookingId) && 
+      String(b.userId) === String(currentUser._id) && 
+      !b.isDeleted
+    );
+    
+    if (bookingIndex === -1) {
+      return { success: false, errMsg: '预约不存在' };
+    }
+    
+    // 标记为已删除
+    bookings[bookingIndex].isDeleted = true;
+    bookings[bookingIndex].cancelledAt = new Date().toISOString();
+    
+    // 更新数据库
+    await db.collection("games").doc(gamesData._id).update({
+      data: { bookings }
+    });
+    
+    console.log(`预约 ${bookingId} 已取消`);
+    
+    return {
+      success: true,
+      message: '预约已取消'
+    };
+  } catch (error) {
+    console.error('取消预约错误:', error);
+    return { success: false, errMsg: error.message };
+  }
+};
+
+// 修改预约
+const updateBooking = async (event) => {
+  try {
+    console.log('修改预约');
+    
+    const wxContext = cloud.getWXContext();
+    const openid = wxContext.OPENID;
+    
+    const { bookingId, newTime, newSession } = event;
+    
+    if (!bookingId || !newTime || !newSession) {
+      return { success: false, errMsg: '缺少必要参数' };
+    }
+    
+    // 查询games集合
+    const gamesResult = await db.collection("games").get();
+    
+    if (gamesResult.data.length === 0) {
+      return { success: false, errMsg: '数据不存在' };
+    }
+    
+    const gamesData = gamesResult.data[0];
+    const bookings = gamesData.bookings || [];
+    const users = gamesData.users || [];
+    
+    // 查找当前用户
+    const currentUser = users.find(u => u._openid === openid && !u.isDeleted);
+    if (!currentUser) {
+      return { success: false, errMsg: '用户不存在' };
+    }
+    
+    // 查找预约记录
+    const bookingIndex = bookings.findIndex(b => 
+      String(b._id) === String(bookingId) && 
+      String(b.userId) === String(currentUser._id) && 
+      !b.isDeleted
+    );
+    
+    if (bookingIndex === -1) {
+      return { success: false, errMsg: '预约不存在' };
+    }
+    
+    // 更新预约信息
+    bookings[bookingIndex].time = newTime;
+    bookings[bookingIndex].session = newSession;
+    bookings[bookingIndex].updatedAt = new Date().toISOString();
+    
+    // 更新数据库
+    await db.collection("games").doc(gamesData._id).update({
+      data: { bookings }
+    });
+    
+    console.log(`预约 ${bookingId} 已修改`);
+    
+    return {
+      success: true,
+      message: '预约已修改',
+      data: {
+        bookingId,
+        newTime,
+        newSession
+      }
+    };
+  } catch (error) {
+    console.error('修改预约错误:', error);
+    return { success: false, errMsg: error.message };
+  }
+};
+
+// 批量删除预约（管理员功能）
+const batchDeleteBookings = async (event) => {
+  try {
+    console.log('批量删除预约');
+    
+    const wxContext = cloud.getWXContext();
+    const openid = wxContext.OPENID;
+    
+    const { bookingIds } = event;
+    
+    if (!bookingIds || !Array.isArray(bookingIds) || bookingIds.length === 0) {
+      return { success: false, errMsg: '缺少预约ID列表' };
+    }
+    
+    // 查询games集合
+    const gamesResult = await db.collection("games").get();
+    
+    if (gamesResult.data.length === 0) {
+      return { success: false, errMsg: '数据不存在' };
+    }
+    
+    const gamesData = gamesResult.data[0];
+    const bookings = gamesData.bookings || [];
+    const users = gamesData.users || [];
+    
+    // 检查权限
+    const currentUser = users.find(u => u._openid === openid && !u.isDeleted);
+    if (!currentUser || (currentUser.permission !== 1 && currentUser.permission !== 2)) {
+      return { success: false, errMsg: '权限不足' };
+    }
+    
+    // 批量标记为已删除
+    let deletedCount = 0;
+    bookingIds.forEach(bookingId => {
+      const bookingIndex = bookings.findIndex(b => 
+        String(b._id) === String(bookingId) && !b.isDeleted
+      );
+      
+      if (bookingIndex !== -1) {
+        bookings[bookingIndex].isDeleted = true;
+        bookings[bookingIndex].cancelledAt = new Date().toISOString();
+        deletedCount++;
+      }
+    });
+    
+    // 更新数据库
+    await db.collection("games").doc(gamesData._id).update({
+      data: { bookings }
+    });
+    
+    console.log(`批量删除预约完成，共删除 ${deletedCount} 条`);
+    
+    return {
+      success: true,
+      message: `已删除 ${deletedCount} 条预约`,
+      deletedCount
+    };
+  } catch (error) {
+    console.error('批量删除预约错误:', error);
+    return { success: false, errMsg: error.message };
+  }
+};
+
+// 管理员获取所有预约记录（按日期和时段分组）
+const getAdminBookings = async (event) => {
+  try {
+    console.log('管理员获取所有预约记录');
+    
+    const wxContext = cloud.getWXContext();
+    const openid = wxContext.OPENID;
+    
+    // 查询games集合
+    const gamesResult = await db.collection("games").get();
+    
+    if (gamesResult.data.length === 0) {
+      return {
+        success: false,
+        errMsg: "数据库不存在"
+      };
+    }
+    
+    const gamesData = gamesResult.data[0];
+    const users = gamesData.users || [];
+    const bookings = gamesData.bookings || [];
+    
+    // 检查权限（只有管理员可以查看）
+    const currentUser = users.find(u => u._openid === openid && !u.isDeleted);
+    if (!currentUser || (currentUser.permission !== 1 && currentUser.permission !== 2)) {
+      return {
+        success: false,
+        errMsg: "权限不足，只有管理员可以查看预约列表"
+      };
+    }
+    
+    // 获取未删除的预约记录
+    const validBookings = bookings.filter(b => !b.isDeleted);
+    
+    // 按日期和时段分组
+    const groupedBookings = {};
+    
+    validBookings.forEach(booking => {
+      const bookingDate = new Date(booking.time);
+      const dateStr = `${bookingDate.getFullYear()}年${bookingDate.getMonth() + 1}月${bookingDate.getDate()}日`;
+      const hour = bookingDate.getHours();
+      // 只保留14:00和20:00两个时段
+      let timeSlot = '';
+      if (hour >= 12 && hour < 18) {
+        timeSlot = '14:00';
+      } else if (hour >= 18 || hour < 6) {
+        timeSlot = '20:00';
+      } else {
+        return; // 不属于这两个时段的忽略
+      }
+      
+      const key = `${dateStr}_${timeSlot}`;
+      
+      if (!groupedBookings[key]) {
+        // 构建用于排序的日期时间戳
+        const sortDate = new Date(bookingDate.getFullYear(), bookingDate.getMonth(), bookingDate.getDate());
+        const sortHour = timeSlot === '14:00' ? 14 : 20;
+        sortDate.setHours(sortHour, 0, 0, 0);
+        
+        groupedBookings[key] = {
+          date: dateStr,
+          time: timeSlot,
+          session: timeSlot === '14:00' ? '下午场' : '晚场',
+          sortTimestamp: sortDate.getTime(), // 用于排序的时间戳
+          customers: [],
+          expanded: false
+        };
+      }
+      
+      // 查找用户信息
+      const user = users.find(u => u._id === booking.userId);
+      const customerName = user ? (user.username || user.nickName || '未知用户') : '未知用户';
+      
+      groupedBookings[key].customers.push({
+        userId: booking.userId,
+        name: customerName,
+        bookingId: booking._id,
+        createdAt: booking.createdAt
+      });
+    });
+    
+    // 转换为数组并按日期时间排序（使用时间戳）
+    const result = Object.values(groupedBookings)
+      .filter(slot => slot.customers.length > 0) // 只返回有预约的时段
+      .sort((a, b) => a.sortTimestamp - b.sortTimestamp); // 按时间戳升序排列
+    
+    console.log('预约时段数量:', result.length);
+    
+    return {
+      success: true,
+      data: result,
+      total: result.length
+    };
+    
+  } catch (error) {
+    console.error('管理员获取预约记录错误:', error);
     return {
       success: false,
       errMsg: error.message
@@ -3738,23 +4506,10 @@ const getDepositRecords = async (event) => {
     const gamesData = gamesResult.data[0];
     const depositRecords = gamesData.depositRecords || [];
     
-    // 根据用户身份返回不同的记录
-    const reviewerOpenid = "oUYLV5ajLuBplJ5b1mMh-zv3T1Hg";
-    
-    let filteredRecords = [];
-    
-    if (openid === reviewerOpenid) {
-      // 审核员可以看到所有待审核的记录
-      filteredRecords = depositRecords
-        .filter(record => !record.isDeleted)
-        .filter(record => record.status === "pending")
-        .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
-    } else {
-      // 普通用户只能看到自己的记录
-      filteredRecords = depositRecords
-        .filter(record => !record.isDeleted && record.userOpenid === openid)
-        .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
-    }
+    // 显示所有待审核的记录
+    const filteredRecords = depositRecords
+      .filter(record => !record.isDeleted && record.status === "pending")
+      .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
     
     console.log('审核记录数量:', filteredRecords.length);
     
@@ -3892,10 +4647,8 @@ const reviewDeposit = async (event) => {
       });
     }
     
-    // 如果审核通过，创建活动奖励并直接添加游戏时长
+    // 如果审核通过，直接添加积分、猎杀数和游戏时长到用户账户
     if (action === "approve") {
-      const dailyActivities = gamesData.dailyActivities || [];
-      
       console.log('审核通过的值:', {
         originalPoints: record.points,
         originalKills: record.kills,
@@ -3904,10 +4657,24 @@ const reviewDeposit = async (event) => {
         playTime: depositRecords[recordIndex].approvedPlayTime
       });
       
-      // 直接添加游戏时长和猎杀数到用户账户
-        const userIndex = users.findIndex(u => u._id === record.userId && !u.isDeleted);
-        if (userIndex !== -1) {
+      // 直接添加积分、游戏时长和猎杀数到用户账户
+      const userIndex = users.findIndex(u => u._id === record.userId && !u.isDeleted);
+      if (userIndex !== -1) {
         let hasUpdate = false;
+        
+        // 直接添加积分到用户账户
+        if (depositRecords[recordIndex].approvedPoints > 0) {
+          const oldPoints = users[userIndex].points || 0;
+          users[userIndex].points = oldPoints + depositRecords[recordIndex].approvedPoints;
+          hasUpdate = true;
+          console.log(`积分更新详情:`, {
+            userId: record.userId,
+            username: record.username,
+            oldPoints: oldPoints,
+            addedPoints: depositRecords[recordIndex].approvedPoints,
+            newPoints: users[userIndex].points
+          });
+        }
         
         // 添加游戏时长
         if (depositRecords[recordIndex].approvedPlayTime > 0) {
@@ -3937,6 +4704,66 @@ const reviewDeposit = async (event) => {
           });
         }
         
+        // ========== 经验系统：计算并增加经验 ==========
+        // 初始化用户等级和经验（如果不存在）
+        if (typeof users[userIndex].level === 'undefined') {
+          users[userIndex].level = 1;
+        }
+        if (typeof users[userIndex].exp === 'undefined') {
+          users[userIndex].exp = 0;
+        }
+        
+        const currentLevel = users[userIndex].level || 1;
+        const currentExp = users[userIndex].exp || 0;
+        
+        // 计算本局经验（注意：审核时输入的是小时，需要转换为分钟）
+        const playTimeInHours = depositRecords[recordIndex].approvedPlayTime || 0;
+        const playTimeInMinutes = playTimeInHours * 60; // 小时转分钟
+        
+        const gameExpResult = calculateGameExp(
+          depositRecords[recordIndex].approvedPoints || 0,
+          depositRecords[recordIndex].approvedKills || 0,
+          playTimeInMinutes, // 使用分钟数
+          currentLevel
+        );
+        
+        console.log('本局经验计算:', {
+          points: depositRecords[recordIndex].approvedPoints,
+          kills: depositRecords[recordIndex].approvedKills,
+          playTimeHours: playTimeInHours,
+          playTimeMinutes: playTimeInMinutes,
+          currentLevel: currentLevel,
+          expDetail: gameExpResult
+        });
+        
+        // 计算升级
+        const levelUpResult = calculateLevelUp(currentLevel, currentExp, gameExpResult.totalExp);
+        
+        users[userIndex].level = levelUpResult.newLevel;
+        users[userIndex].exp = levelUpResult.newExp;
+        
+        console.log('经验和等级更新:', {
+          userId: record.userId,
+          username: record.username,
+          oldLevel: currentLevel,
+          oldExp: currentExp,
+          addExp: gameExpResult.totalExp,
+          newLevel: levelUpResult.newLevel,
+          newExp: levelUpResult.newExp,
+          levelUps: levelUpResult.levelUps
+        });
+        
+        // 如果升级了，记录升级信息到审核记录
+        if (levelUpResult.isLevelUp) {
+          depositRecords[recordIndex].levelUpInfo = {
+            oldLevel: currentLevel,
+            newLevel: levelUpResult.newLevel,
+            levelUps: levelUpResult.levelUps
+          };
+          hasUpdate = true;
+        }
+        // ========== 经验系统结束 ==========
+        
         if (hasUpdate) {
           users[userIndex].updatedAt = new Date();
         }
@@ -3944,50 +4771,22 @@ const reviewDeposit = async (event) => {
         console.log(`未找到用户: userId=${record.userId}`);
       }
       
-      // 创建积分奖励活动（使用审核后的值）
-      if (depositRecords[recordIndex].approvedPoints > 0) {
-        const pointsActivity = {
-          _id: Date.now() + Math.floor(Math.random() * 1000),
-          tag: `积分存放奖励 - ${record.username}`,
-          content: `审核通过的积分存放奖励`,
-          reward: `${depositRecords[recordIndex].approvedPoints}积分`,
-          goodsList: "1007", // 积分物品ID
-          goodsSizeList: depositRecords[recordIndex].approvedPoints.toString(),
-          rewardType: "积分存放",
-          targetUsers: [record.userId], // 指定目标用户
-          claimedUsers: [], // 不直接标记为已领取，让用户手动领取
-          isDeleted: false,
-          createdAt: new Date(),
-          depositRecordId: record._id // 关联存放记录
-        };
-        dailyActivities.push(pointsActivity);
-        console.log('创建积分奖励活动:', pointsActivity);
-      }
-      
-      // 猎杀数已直接添加到用户账户，不需要创建活动奖励
-      
-      // 更新数据库
+      // 更新数据库（积分直接加到用户账户，不再创建活动奖励）
       const updateData = {
         depositRecords: depositRecords,
-        dailyActivities: dailyActivities
+        users: users
       };
-      
-      // 如果有用户数据更新（游戏时长），添加到更新数据中
-      if (users.length > 0) {
-        updateData.users = users;
-        console.log('用户数据已更新，包含游戏时长变化');
-      }
       
       await db.collection("games").doc(gamesData._id).update({
         data: updateData
       });
       
-      console.log('审核通过，已创建活动奖励');
+      console.log('审核通过，积分、猎杀数和游戏时长已直接添加到用户账户');
       
       return {
         success: true,
         data: {
-          message: "审核通过，积分已以活动奖励形式发放（需用户领取），猎杀数和游戏时长已直接添加到用户账户",
+          message: "审核通过，积分、猎杀数和游戏时长已直接添加到用户账户",
           depositId: depositId,
           action: action,
           originalPoints: record.points,
@@ -4297,7 +5096,8 @@ const deleteClaimedActivities = async (event) => {
     }
     
     const gamesData = gamesResult.data[0];
-    const activities = gamesData.dailyActivities || [];
+    const dailyActivities = gamesData.dailyActivities || [];
+    const normalActivities = gamesData.activities || [];
     const users = gamesData.users || [];
     const userActivityStates = gamesData.userActivityStates || [];
     
@@ -4313,8 +5113,12 @@ const deleteClaimedActivities = async (event) => {
     const userId = currentUser._id;
     console.log('当前用户ID:', userId);
     
+    // 合并普通活动和每日活动
+    const allActivities = [...normalActivities, ...dailyActivities];
+    console.log('普通活动数量:', normalActivities.length, '每日活动数量:', dailyActivities.length);
+    
     // 找到当前用户已领取的活动
-    const claimedActivities = activities.filter(activity => {
+    const claimedActivities = allActivities.filter(activity => {
       if (activity.isDeleted) return false;
       const claimedUsers = activity.claimedUsers || [];
       return claimedUsers.some(id => String(id) === String(userId));
@@ -4362,13 +5166,17 @@ const deleteClaimedActivities = async (event) => {
     });
     
     // 更新数据库
-    await db.collection("games").doc(gamesData._id).update({
+    console.log('准备更新数据库，updatedUserActivityStates:', JSON.stringify(updatedUserActivityStates));
+    
+    const updateResult = await db.collection("games").doc(gamesData._id).update({
       data: {
         userActivityStates: updatedUserActivityStates
       }
     });
     
+    console.log('数据库更新结果:', updateResult);
     console.log('用户个人删除活动成功，删除数量:', claimedActivities.length);
+    console.log('被删除的活动ID:', claimedActivities.map(a => a._id));
     
     return {
       success: true,
@@ -4402,11 +5210,23 @@ const getGoodsList = async (event) => {
     if (gamesResult.data.length > 0) {
       const gamesData = gamesResult.data[0];
       const goods = gamesData.goods || [];
+      const pointsShop = gamesData.pointsShop || [];
       
-      // 过滤掉已删除的物品
-      const availableGoods = goods.filter(good => !good.isDeleted);
+      // 获取在积分商城中被删除的商品的 goodsId
+      const deletedShopGoodsIds = pointsShop
+        .filter(item => item.isDeleted)
+        .map(item => item.goodsId);
       
-      console.log('物品列表获取成功:', availableGoods.length);
+      // 过滤掉：1. goods表中已删除的  2. 在积分商城中被删除的
+      const availableGoods = goods.filter(good => {
+        // goods 表本身未删除
+        if (good.isDeleted) return false;
+        // 检查是否在积分商城中被删除
+        if (deletedShopGoodsIds.includes(good._id)) return false;
+        return true;
+      });
+      
+      console.log('物品列表获取成功:', availableGoods.length, '(排除积分商城已删除:', deletedShopGoodsIds.length, '个)');
       
       return {
         success: true,
@@ -6332,6 +7152,8 @@ exports.main = async (event, context) => {
       return await getPointsShopList(event);
     case "getUserBackpack":
       return await getUserBackpack(event);
+    case "useBackpackItem":
+      return await useBackpackItem(event);
     case "purchaseShopItem":
       return await purchaseShopItem(event);
     case "clearGamesDatabase":
@@ -6366,6 +7188,16 @@ exports.main = async (event, context) => {
       return await insertTestData(event);
     case "bookWithTicket":
       return await bookWithTicket(event);
+    case "getUserBookings":
+      return await getUserBookings(event);
+    case "cancelBooking":
+      return await cancelBooking(event);
+    case "updateBooking":
+      return await updateBooking(event);
+    case "batchDeleteBookings":
+      return await batchDeleteBookings(event);
+    case "getAdminBookings":
+      return await getAdminBookings(event);
     case "testExpiredCoupons":
       return await testExpiredCoupons(event);
     case "checkExpiredCoupons":
@@ -6458,8 +7290,118 @@ exports.main = async (event, context) => {
         return await removeShopAdmin(event);
     case "getShopAdmins":
         return await getShopAdmins(event);
+    case "restoreGoodsData":
+        return await restoreGoodsData(event);
     }
   };
+
+// 恢复 goods 数据
+const restoreGoodsData = async (event) => {
+  try {
+    console.log('恢复 goods 数据');
+    
+    // 查询 games 集合
+    const gamesResult = await db.collection("games").get();
+    
+    if (gamesResult.data.length === 0) {
+      return {
+        success: false,
+        errMsg: "数据库中没有 games 数据"
+      };
+    }
+    
+    const gamesData = gamesResult.data[0];
+    
+    // 定义要恢复的 goods 数据
+    const goodsData = [
+      {
+        _id: 1001,
+        itemName: "治疗药水",
+        itemImage: "https://mmbiz.qpic.cn/mmbiz/icTdbqWNOwNRna42FI242Lcia07jQodd2FJGIYQfG0LAJGFxM4FbnQP6yfMxBgJ0F3YRqJCJ1aPAK2dQagdusBZg/0",
+        goodsType: 0,
+        isDeleted: false
+      },
+      {
+        _id: 1002,
+        itemName: "魔法卷轴",
+        itemImage: "https://mmbiz.qpic.cn/mmbiz/icTdbqWNOwNRna42FI242Lcia07jQodd2FJGIYQfG0LAJGFxM4FbnQP6yfMxBgJ0F3YRqJCJ1aPAK2dQagdusBZg/0",
+        goodsType: 0,
+        isDeleted: false
+      },
+      {
+        _id: 1003,
+        itemName: "饮品券",
+        itemImage: "cloud://cloud1-7g99gvjq5b86fa16.636c-cloud1-7g99gvjq5b86fa16-1318574281/goods/优惠卷.png",
+        goodsType: 1,
+        isDeleted: false
+      },
+      {
+        _id: 1004,
+        itemName: "门票",
+        itemImage: "cloud://cloud1-7g99gvjq5b86fa16.636c-cloud1-7g99gvjq5b86fa16-1318574281/goods/优惠卷.png",
+        goodsType: 2,
+        isDeleted: false
+      },
+      {
+        _id: 1005,
+        itemName: "高级武器",
+        itemImage: "https://mmbiz.qpic.cn/mmbiz/icTdbqWNOwNRna42FI242Lcia07jQodd2FJGIYQfG0LAJGFxM4FbnQP6yfMxBgJ0F3YRqJCJ1aPAK2dQagdusBZg/0",
+        goodsType: 0,
+        isDeleted: false
+      },
+      {
+        _id: 1006,
+        itemName: "充值兑换券",
+        itemImage: "cloud://cloud1-7g99gvjq5b86fa16.636c-cloud1-7g99gvjq5b86fa16-1318574281/goods/优惠卷.png",
+        goodsType: 3,
+        isDeleted: false
+      },
+      {
+        _id: 1007,
+        itemName: "积分",
+        itemImage: "cloud://cloud1-7g99gvjq5b86fa16.636c-cloud1-7g99gvjq5b86fa16-1318574281/goods/gold.png",
+        goodsType: 4,
+        isDeleted: false
+      },
+      {
+        _id: 1008,
+        itemName: "猎杀数",
+        itemImage: "https://mmbiz.qpic.cn/mmbiz/icTdbqWNOwNRna42FI242Lcia07jQodd2FJGIYQfG0LAJGFxM4FbnQP6yfMxBgJ0F3YRqJCJ1aPAK2dQagdusBZg/0",
+        goodsType: 5,
+        isDeleted: false
+      },
+      {
+        _id: 1009,
+        itemName: "背包积分",
+        itemImage: "cloud://cloud1-7g99gvjq5b86fa16.636c-cloud1-7g99gvjq5b86fa16-1318574281/goods/gold.png",
+        goodsType: 6,
+        isDeleted: false
+      }
+    ];
+    
+    // 更新数据库
+    await db.collection("games").doc(gamesData._id).update({
+      data: {
+        goods: goodsData
+      }
+    });
+    
+    console.log('goods 数据恢复成功');
+    
+    return {
+      success: true,
+      message: "goods 数据恢复成功",
+      data: goodsData
+    };
+    
+  } catch (error) {
+    console.error('恢复 goods 数据错误:', error);
+    return {
+      success: false,
+      errMsg: error.message
+    };
+  }
+};
 
 // 购买门票
 const purchaseTicket = async (event) => {
@@ -6532,35 +7474,6 @@ const purchaseTicket = async (event) => {
       };
     }
     
-    // 查找用户背包中是否已有类型为2的门票物品
-    const existingTicket = backpacks.find(b => 
-      b.userId === currentUser._id && 
-      b.goodsId === 1004 && // 门票的goodsId
-      !b.isDeleted
-    );
-    
-    if (existingTicket) {
-      // 更新数量
-      existingTicket.quantity += 1;
-      existingTicket.updatedAt = new Date();
-      console.log(`更新门票数量，新数量: ${existingTicket.quantity}`);
-    } else {
-      // 新增门票到背包
-      const newTicket = {
-        _id: Date.now() + Math.floor(Math.random() * 1000),
-        userId: currentUser._id,
-        goodsId: 1004, // 门票的goodsId
-        quantity: 1,
-        source: "购买门票",
-        sourceId: Date.now(),
-        storedAt: new Date(),
-        usedAt: null,
-        isDeleted: false
-      };
-      backpacks.push(newTicket);
-      console.log(`新增门票到背包`);
-    }
-    
     // 更新数据库
     await db.collection("games").doc(gamesData._id).update({
       data: {
@@ -6579,11 +7492,7 @@ const purchaseTicket = async (event) => {
         paymentType: usePoints ? '积分支付' : '微信支付',
         cost: usePoints ? `${value}积分` : `¥${value}`,
         remainingPoints: users.find(u => u._id === currentUser._id).points,
-        remainingTickets: backpacks.find(b => 
-          b.userId === currentUser._id && 
-          b.goodsId === 1004 && 
-          !b.isDeleted
-        )?.quantity || 0
+        remainingTickets: 0
       }
     };
     
@@ -7490,12 +8399,29 @@ const addRechargeSpec = async (event) => {
     const wxContext = cloud.getWXContext();
     const openid = wxContext.OPENID;
     
-    const { specType, name, price, points, originalPrice, description } = event;
+    const { specType, name, price, points, moneyPrice, originalPrice, description } = event;
     
-    if (!name || !price || !points) {
+    // 根据规格类型进行不同的验证
+    if (!name || !price) {
       return {
         success: false,
-        errMsg: "规格名称、价格和积分数量不能为空"
+        errMsg: "规格名称和价格不能为空"
+      };
+    }
+    
+    // 类型1（金额充值积分）需要积分数量
+    if (parseInt(specType) === 1 && !points) {
+      return {
+        success: false,
+        errMsg: "金额充值积分规格需要指定积分数量"
+      };
+    }
+    
+    // 类型2（积分/金额购买门票）需要金额购买价格
+    if (parseInt(specType) === 2 && !moneyPrice) {
+      return {
+        success: false,
+        errMsg: "门票购买规格需要指定金额购买价格"
       };
     }
     
@@ -7532,8 +8458,9 @@ const addRechargeSpec = async (event) => {
         id: newSpecId,
         type: parseInt(specType),
         name: name,
-        price: parseFloat(price),
-        points: parseInt(points),
+        price: parseFloat(price), // 类型1：充值金额，类型2：积分购买价格
+        points: parseInt(specType) === 2 ? 1 : parseInt(points), // 门票购买固定为1张，积分充值使用传入的points
+        moneyPrice: parseInt(specType) === 2 ? parseFloat(moneyPrice) : null, // 类型2：金额购买价格，类型1：null
         originalPrice: parseFloat(originalPrice) || parseFloat(price),
         description: description || "",
         sort: rechargeSpecs.length + 1,
@@ -7583,12 +8510,29 @@ const updateRechargeSpec = async (event) => {
     const wxContext = cloud.getWXContext();
     const openid = wxContext.OPENID;
     
-    const { specId, specType, name, price, points, originalPrice, description } = event;
+    const { specId, specType, name, price, points, moneyPrice, originalPrice, description } = event;
     
-    if (!specId || !name || !price || !points) {
+    // 根据规格类型进行不同的验证
+    if (!specId || !name || !price) {
       return {
         success: false,
-        errMsg: "规格ID、名称、价格和积分数量不能为空"
+        errMsg: "规格ID、名称和价格不能为空"
+      };
+    }
+    
+    // 类型1（金额充值积分）需要积分数量
+    if (parseInt(specType) === 1 && !points) {
+      return {
+        success: false,
+        errMsg: "金额充值积分规格需要指定积分数量"
+      };
+    }
+    
+    // 类型2（积分/金额购买门票）需要金额购买价格
+    if (parseInt(specType) === 2 && !moneyPrice) {
+      return {
+        success: false,
+        errMsg: "门票购买规格需要指定金额购买价格"
       };
     }
     
@@ -7631,10 +8575,12 @@ const updateRechargeSpec = async (event) => {
         ...rechargeSpecs[specIndex],
         type: parseInt(specType),
         name: name,
-        price: parseFloat(price),
-        points: parseInt(points),
+        price: parseFloat(price), // 类型1：充值金额，类型2：积分购买价格
+        points: parseInt(specType) === 2 ? 1 : parseInt(points), // 门票购买固定为1张，积分充值使用传入的points
+        moneyPrice: parseInt(specType) === 2 ? parseFloat(moneyPrice) : null, // 类型2：金额购买价格，类型1：null
         originalPrice: parseFloat(originalPrice) || parseFloat(price),
-        description: description || ""
+        description: description || "",
+        updateTime: new Date()
       };
       
       // 更新数据库
@@ -7771,11 +8717,11 @@ const updateUserRankings = async (event) => {
     const gamesData = gamesResult.data[0];
     const users = gamesData.users || [];
     
-    // 过滤普通用户（只对普通用户进行排行，管理员不参与）
-    const normalUsers = users.filter(u => u.permission === 3 && !u.isDeleted);
+    // 过滤所有未删除的用户（包括管理员和普通用户都参与排行）
+    const allActiveUsers = users.filter(u => !u.isDeleted);
     
     // 按积分数排序
-    const sortedUsers = normalUsers.sort((a, b) => (b.points || 0) - (a.points || 0));
+    const sortedUsers = allActiveUsers.sort((a, b) => (b.points || 0) - (a.points || 0));
     
     // 更新每个用户的排行
     sortedUsers.forEach((user, index) => {
@@ -7865,16 +8811,16 @@ const getLeaderboard = async (event) => {
       };
     }
     
-    // 过滤普通用户（只对普通用户进行排行，管理员不参与）
-    const normalUsers = users.filter(u => u.permission === 3 && !u.isDeleted);
-    console.log('普通用户数量:', normalUsers.length);
+    // 过滤所有未删除的用户（包括管理员和普通用户都参与排行）
+    const allActiveUsers = users.filter(u => !u.isDeleted);
+    console.log('参与排行的用户数量:', allActiveUsers.length);
     
     let ranking = [];
     let totalCount = 0;
     
     if (rankingType === 'total') {
       // 总榜：直接使用用户当前数据
-      ranking = normalUsers.map(user => ({
+      ranking = allActiveUsers.map(user => ({
         _id: user._id,
         username: user.username,
         avatarUrl: user.avatarUrl,
@@ -7906,6 +8852,8 @@ const getLeaderboard = async (event) => {
         // 自定义时间段
         startDateObj = new Date(startDate);
         endDateObj = new Date(endDate);
+        // 结束日期需要包含当天整天，所以加一天
+        endDateObj.setDate(endDateObj.getDate() + 1);
       } else {
         // 预设时间段
         const now = new Date();
@@ -7924,8 +8872,11 @@ const getLeaderboard = async (event) => {
             });
             break;
           case 'weekly':
+            // 计算本周一（中国习惯：周一为一周开始）
             startDateObj = new Date(today);
-            startDateObj.setDate(today.getDate() - today.getDay()); // 本周一
+            const dayOfWeek = today.getDay();
+            const daysToMonday = dayOfWeek === 0 ? 6 : dayOfWeek - 1; // 周日时往前6天，其他时候往前 dayOfWeek-1 天
+            startDateObj.setDate(today.getDate() - daysToMonday);
             endDateObj = new Date(startDateObj);
             endDateObj.setDate(startDateObj.getDate() + 7);
             break;
@@ -8002,7 +8953,7 @@ const getLeaderboard = async (event) => {
       })));
       
       // 生成排行榜
-      ranking = normalUsers.map(user => {
+      ranking = allActiveUsers.map(user => {
         const stats = userStats[user._id] || { points: 0, kills: 0, playTime: 0 };
         return {
           _id: user._id,
